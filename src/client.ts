@@ -2,6 +2,7 @@ import type { NaturalClusters } from "./clusters.js";
 import { cubicalPairs, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid } from "./cubical.js";
 import type { Cubical3dOptions, Cubical3dResult, Volume } from "./cubical3d.js";
 import type { Bar } from "./diagram.js";
+import type { PersistenceImageOptions } from "./persistence-image.js";
 import type { RipsOptions, RipsResult } from "./rips.js";
 import type { PeriodicityOptions, PeriodicityResult, RegimeOptions, RegimeResult } from "./timeseries.js";
 import type { WorkerFunction, WorkerResponse } from "./worker-core.js";
@@ -27,6 +28,7 @@ export interface TdaWorker {
   detectRegimeChanges(series: number[], options: RegimeOptions): Promise<RegimeResult>;
   wasserstein(a: Bar[], b: Bar[], p?: number): Promise<number>;
   bottleneck(a: Bar[], b: Bar[]): Promise<number>;
+  persistenceImage(items: readonly Bar[], options: PersistenceImageOptions): Promise<Float64Array>;
   /** Stop the worker; calls still waiting are rejected. */
   terminate(): void;
 }
@@ -119,6 +121,7 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
     detectRegimeChanges: (series, options) => call("detectRegimeChanges", [series, options]) as Promise<RegimeResult>,
     wasserstein: (a, b, p) => call("wasserstein", [a, b, p]) as Promise<number>,
     bottleneck: (a, b) => call("bottleneck", [a, b]) as Promise<number>,
+    persistenceImage: (items, options) => call("persistenceImage", [items, options]) as Promise<Float64Array>,
     terminate() {
       fail(new Error("worker terminated"));
       worker.terminate();

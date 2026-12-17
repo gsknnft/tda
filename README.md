@@ -43,7 +43,7 @@ labels. Review filenames and labels before sharing results.
 - **Exact cubical persistent homology of images and heightmaps** (basins and enclosed holes), near-linear time, with the pixel where every bar is born and dies.
 - **Exact cubical persistent homology of 3-D volumes** (basins, tunnels and voids), about twice as fast as GUDHI on the measured volumes.
 - **Diagram distances:** bottleneck (exact, near-linear per decision, tens of thousands of bars) and p-Wasserstein.
-- **Diagram summaries:** Betti curves, persistent entropy, persistence landscapes, total persistence.
+- **Diagram summaries:** Betti curves, persistent entropy, persistence landscapes, persistence images, total persistence.
 - **Time series:** delay embedding, a periodicity score and regime-change detection.
 - **Clustering:** single-linkage components at a given scale, and "natural" clusters where the barcode picks the count.
 
@@ -145,7 +145,7 @@ Checked three ways:
 ## Comparing and summarising diagrams
 
 ```ts
-import { bottleneck, wasserstein, bettiCurve, landscape, persistentEntropy, linspace } from "@gsknnft/tda";
+import { bars, bottleneck, wasserstein, bettiCurve, landscape, persistentEntropy, linspace } from "@gsknnft/tda";
 
 bottleneck(bars(a, 1), bars(b, 1));       // stable: moving every point by d moves this by <= 2d
 wasserstein(bars(a, 1), bars(b, 1), 2);
@@ -153,6 +153,52 @@ bettiCurve(pairs, 1, linspace(0, 1, 50));
 landscape(bars(pairs, 1), 3, linspace(0, 1, 100)); // vectors for ML
 persistentEntropy(bars(pairs, 0));          // { entropy, normalized, count }
 ```
+
+### Persistence images for machine learning
+
+Convert a variable number of bars to a fixed-length feature vector. Choose
+bounds and bandwidth using the training set, then reuse them for every sample.
+
+```ts
+import { bars, persistenceImage, ripsPersistence } from "@gsknnft/tda";
+
+const grid = {
+  birthRange: [0, 2], persistenceRange: [0, 1],
+  width: 32, height: 16, sigma: 0.08,
+} as const;
+const { pairs } = ripsPersistence([[0, 0], [1, 0], [1, 1], [0, 1]]);
+const features = persistenceImage(bars(pairs, 1), grid); // Float64Array(512)
+```
+
+Following [Adams et al. (2017)](https://jmlr.org/papers/v18/16-337.html),
+each finite bar contributes a Gaussian at (birth, death − birth), weighted
+by its lifetime. `sigma` is the standard deviation in diagram units. Pixels
+integrate Gaussian mass over rectangles. Mass beyond the bounds is cropped
+without renormalizing. Essential and zero-length bars contribute nothing.
+
+Index `y * width + x` increases with birth along x and persistence along y.
+Both dimensions default to 20. The limit is 2²⁴ pixels. Use a separate vector
+per homology dimension and concatenate them in a consistent order.
+
+**Keeping feature vectors comparable across datasets.** A persistence image is
+only comparable with another if both were made with exactly the same grid and
+weighting. Save one `grid` object with the model and pass that same object for
+training, validation, test and later inference data:
+
+- `birthRange` and `persistenceRange`: fixed, explicit bounds. Do not fit the
+  ranges to each sample or each dataset separately. Pick them once from the
+  training data (for example, covering the training bars with a margin of a few
+  `sigma`), store them, and reuse them. A bar outside the bounds is not an
+  error; its Gaussian is cropped, so ranges that are too tight quietly lose mass.
+- `width` and `height`: the same resolution, since the vector length is
+  `width * height` and pixel `y * width + x` must mean the same rectangle.
+- `sigma`: the same bandwidth in the same diagram units. Rescaling the input
+  (for example, normalising point clouds differently) changes what `sigma` and
+  the ranges mean, so apply the same preprocessing to every dataset.
+- Weighting: fixed to the bar's lifetime (`death - birth`) in this
+  implementation; it cannot be changed per call, so it matches as long as the
+  package version's definition is the same.
+- Homology dimensions: one image per dimension, concatenated in the same order.
 
 ## Time series
 
@@ -201,7 +247,8 @@ import { createRequire } from "node:module";
 const tda = wrapWorker(new Worker(createRequire(import.meta.url).resolve("@gsknnft/tda/worker")));
 ```
 
-The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `cubicalPersistence3d`, `naturalClusters`, `embeddingClusters`, `periodicity`, `detectRegimeChanges`, `wasserstein` and `bottleneck`.
+The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `cubicalPersistence3d`, `naturalClusters`, `embeddingClusters`, `periodicity`, `detectRegimeChanges`, `persistenceImage`, `wasserstein` and `bottleneck`.
+- `persistenceImage(items, grid)` transfers its result buffer back to the caller.
 - `embeddingClusters(vectors, factor)` runs `naturalClusters(embeddingDistances(vectors), factor)` inside the worker.
 - Worker errors, message decoding failures and Node exits reject pending and future calls. Create a fresh worker and wrapper to restart. In browsers call the wrapper's `terminate()` because direct termination has no exit event.
 - **Inputs** are copied into the worker. For a distance matrix, pass point clouds or a plain `number[][]`, not a `DistanceMatrix` instance.

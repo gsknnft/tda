@@ -8,6 +8,7 @@ export {
   totalPersistence, type Bar,
 } from "./diagram.js";
 export { bottleneck, wasserstein } from "./matching.js";
+export { persistenceImage, type PersistenceImageOptions } from "./persistence-image.js";
 export {
   delayEmbedding, detectRegimeChanges, periodicity, topologicalChanges, topologicalDrift,
   type ChangeOptions, type ChangeResult,

@@ -3,6 +3,7 @@ import { embeddingDistances } from "./distance.js";
 import { cubicalPersistence, type CubicalBars } from "./cubical.js";
 import { cubicalPersistence3d } from "./cubical3d.js";
 import { bottleneck, wasserstein } from "./matching.js";
+import { persistenceImage } from "./persistence-image.js";
 import { ripsPersistence } from "./rips.js";
 import { detectRegimeChanges, periodicity } from "./timeseries.js";
 
@@ -11,6 +12,7 @@ import { detectRegimeChanges, periodicity } from "./timeseries.js";
  * a square matrix (`number[][]`), not a DistanceMatrix instance.
  */
 export const workerFunctions = {
+  persistenceImage,
   ripsPersistence,
   cubicalPersistence,
   cubicalPersistence3d,
@@ -41,6 +43,9 @@ export function handleRequest(request: WorkerRequest): { response: WorkerRespons
     if (!Object.hasOwn(workerFunctions, fn)) throw new Error(`unknown function: ${String(fn)}`);
     const run = workerFunctions[fn] as (...a: unknown[]) => unknown;
     const value = run(...args);
+    if (fn === "persistenceImage") {
+      return { response: { id, ok: true, value }, transfer: [(value as Float64Array).buffer] };
+    }
     if (fn === "cubicalPersistence" || fn === "cubicalPersistence3d") {
       // strip the lazy `pairs` getter: only the typed arrays and sizes travel
       const { bars, width, height, depth } = value as { bars: CubicalBars; width: number; height: number; depth?: number };
