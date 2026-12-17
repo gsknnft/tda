@@ -20,6 +20,7 @@ export interface TdaWorker {
   ripsPersistence(input: Points, options?: RipsOptions): Promise<RipsResult>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
   naturalClusters(input: Points, factor?: number): Promise<NaturalClusters>;
+  embeddingClusters(vectors: Points, factor?: number): Promise<NaturalClusters>;
   periodicity(series: number[], options?: PeriodicityOptions): Promise<PeriodicityResult>;
   detectRegimeChanges(series: number[], options: RegimeOptions): Promise<RegimeResult>;
   wasserstein(a: Bar[], b: Bar[], p?: number): Promise<number>;
@@ -40,15 +41,38 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
     if (message.ok) call.resolve(message.value);
     else call.reject(new Error(message.error));
   };
-  if (typeof worker.addEventListener === "function") worker.addEventListener("message", (event) => receive(event.data));
-  else if (typeof worker.on === "function") worker.on("message", receive);
+  let failure: Error | undefined;
+  const fail = (error: Error) => {
+    failure ??= error;
+    for (const { reject } of pending.values()) reject(failure);
+    pending.clear();
+  };
+  const unreadable = () => fail(new Error("worker message could not be decoded"));
+  if (typeof worker.addEventListener === "function") {
+    worker.addEventListener("message", (event) => receive(event.data));
+    const events = worker as { addEventListener(type: string, handler: () => void): void };
+    events.addEventListener("error", () => fail(new Error("worker error")));
+    events.addEventListener("messageerror", unreadable);
+  } else if (typeof worker.on === "function") {
+    worker.on("message", receive);
+    const events = worker as { on(event: string, listener: (value: unknown) => void): void };
+    events.on("error", error => fail(error instanceof Error ? error : new Error(String(error))));
+    events.on("messageerror", unreadable);
+    events.on("exit", code => fail(new Error("worker exited with code " + code)));
+  }
   else throw new Error("worker must support addEventListener('message') or on('message')");
 
   const call = (fn: WorkerFunction, args: unknown[]) =>
     new Promise<unknown>((resolve, reject) => {
+      if (failure) return reject(failure);
       const id = nextId++;
       pending.set(id, { resolve, reject });
-      worker.postMessage({ id, fn, args });
+      try {
+        worker.postMessage({ id, fn, args });
+      } catch (error) {
+        pending.delete(id);
+        reject(error);
+      }
     });
 
   return {
@@ -70,14 +94,14 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
       };
     },
     naturalClusters: (input, factor) => call("naturalClusters", [input, factor]) as Promise<NaturalClusters>,
+    embeddingClusters: (vectors, factor) => call("embeddingClusters", [vectors, factor]) as Promise<NaturalClusters>,
     periodicity: (series, options) => call("periodicity", [series, options]) as Promise<PeriodicityResult>,
     detectRegimeChanges: (series, options) => call("detectRegimeChanges", [series, options]) as Promise<RegimeResult>,
     wasserstein: (a, b, p) => call("wasserstein", [a, b, p]) as Promise<number>,
     bottleneck: (a, b) => call("bottleneck", [a, b]) as Promise<number>,
     terminate() {
+      fail(new Error("worker terminated"));
       worker.terminate();
-      for (const { reject } of pending.values()) reject(new Error("worker terminated"));
-      pending.clear();
     },
   };
 }

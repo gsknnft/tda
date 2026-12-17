@@ -1,4 +1,5 @@
 import { naturalClusters } from "./clusters.js";
+import { embeddingDistances } from "./distance.js";
 import { cubicalPersistence, type CubicalBars } from "./cubical.js";
 import { bottleneck, wasserstein } from "./matching.js";
 import { ripsPersistence } from "./rips.js";
@@ -12,6 +13,7 @@ export const workerFunctions = {
   ripsPersistence,
   cubicalPersistence,
   naturalClusters,
+  embeddingClusters: (vectors: number[][], factor?: number) => naturalClusters(embeddingDistances(vectors), factor),
   periodicity,
   detectRegimeChanges,
   wasserstein,
