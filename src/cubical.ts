@@ -28,15 +28,110 @@ export interface CubicalOptions {
    * (T-construction); diagonal neighbours touch at a corner. Default 4.
    */
   connectivity?: 4 | 8;
-  /** Keep bars with birth === death. Default false. */
+  /**
+   * Only report bars that live longer than this (death - birth > minPersistence). On noisy
+   * images most bars are tiny; skipping them saves most of the memory. Default 0.
+   */
+  minPersistence?: number;
+  /** Keep bars with birth === death (only when minPersistence is 0). Default false. */
   keepZeroPersistence?: boolean;
+}
+
+/** The bars as parallel typed arrays: bar i is (dim[i], birth[i], death[i], birthAt[i], deathAt[i]). */
+export interface CubicalBars {
+  length: number;
+  dim: Uint8Array;
+  birth: Float64Array;
+  death: Float64Array;
+  birthAt: Int32Array;
+  deathAt: Int32Array;
 }
 
 export interface CubicalResult {
   /** H0 (components, basins) and H1 (loops, enclosed holes) of the sublevel filtration. */
-  pairs: CubicalPair[];
+  readonly pairs: CubicalPair[];
+  /**
+   * The same bars as typed arrays, with no per-bar object. Prefer this for large images, or
+   * to post the result between threads (the buffers are transferable). `pairs` is built from
+   * it on first access.
+   */
+  bars: CubicalBars;
   width: number;
   height: number;
+}
+
+class BarBuffer {
+  length = 0;
+  dim: Uint8Array;
+  birth: Float64Array;
+  death: Float64Array;
+  birthAt: Int32Array;
+  deathAt: Int32Array;
+
+  constructor(capacity: number) {
+    this.dim = new Uint8Array(capacity);
+    this.birth = new Float64Array(capacity);
+    this.death = new Float64Array(capacity);
+    this.birthAt = new Int32Array(capacity);
+    this.deathAt = new Int32Array(capacity);
+  }
+
+  push(dim: number, birth: number, death: number, birthAt: number, deathAt: number) {
+    if (this.length === this.dim.length) this.grow();
+    const i = this.length++;
+    this.dim[i] = dim;
+    this.birth[i] = birth;
+    this.death[i] = death;
+    this.birthAt[i] = birthAt;
+    this.deathAt[i] = deathAt;
+  }
+
+  private grow() {
+    const size = this.dim.length * 2;
+    const copy = <T extends Uint8Array | Float64Array | Int32Array>(a: T, make: (n: number) => T) => {
+      const b = make(size);
+      b.set(a as never);
+      return b;
+    };
+    this.dim = copy(this.dim, (n) => new Uint8Array(n));
+    this.birth = copy(this.birth, (n) => new Float64Array(n));
+    this.death = copy(this.death, (n) => new Float64Array(n));
+    this.birthAt = copy(this.birthAt, (n) => new Int32Array(n));
+    this.deathAt = copy(this.deathAt, (n) => new Int32Array(n));
+  }
+
+  finish(): CubicalBars {
+    const n = this.length;
+    return {
+      length: n,
+      dim: this.dim.slice(0, n),
+      birth: this.birth.slice(0, n),
+      death: this.death.slice(0, n),
+      birthAt: this.birthAt.slice(0, n),
+      deathAt: this.deathAt.slice(0, n),
+    };
+  }
+}
+
+/** Turn typed-array bars (e.g. received from a worker) into pair objects. */
+export function cubicalPairs(bars: CubicalBars): CubicalPair[] {
+  const out: CubicalPair[] = new Array(bars.length);
+  for (let i = 0; i < bars.length; i++) {
+    out[i] = { dim: bars.dim[i], birth: bars.birth[i], death: bars.death[i], birthAt: bars.birthAt[i], deathAt: bars.deathAt[i] };
+  }
+  return out;
+}
+
+function result(bars: CubicalBars, width: number, height: number): CubicalResult {
+  let pairs: CubicalPair[] | undefined;
+  return {
+    bars,
+    width,
+    height,
+    get pairs() {
+      return (pairs ??= cubicalPairs(bars));
+    },
+  };
 }
 
 function toGrid(input: Grid | ArrayLike<ArrayLike<number>>): Grid {
@@ -132,9 +227,11 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
     if (!Number.isFinite(x)) throw new Error(`pixel ${i} is not finite`);
     v[i] = x === 0 ? 0 : x; // fold -0 into 0 so the radix order sees them as equal
   }
-  const pairs: CubicalPair[] = [];
-  if (n === 0) return { pairs, width: w, height: h };
-  const keepZero = options.keepZeroPersistence ?? false;
+  const minPersistence = options.minPersistence ?? 0;
+  if (!(minPersistence >= 0) || !Number.isFinite(minPersistence)) throw new Error("minPersistence must be a finite number >= 0");
+  const keepZero = (options.keepZeroPersistence ?? false) && minPersistence === 0;
+  const out = new BarBuffer(Math.max(16, Math.min(2 * n, 1 << 16)));
+  if (n === 0) return result(out.finish(), w, h);
 
   // One total order on pixels (value, then index) drives both passes, so ties are consistent.
   const order = sortedOrder(v);
@@ -144,12 +241,12 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
   const push = (dim: number, birthAt: number, deathAt: number) => {
     const birth = v[birthAt];
     const death = deathAt < 0 ? Infinity : v[deathAt];
-    if (keepZero || death > birth) pairs.push({ dim, birth, death, birthAt, deathAt });
+    if (death - birth > minPersistence || (keepZero && death === birth)) out.push(dim, birth, death, birthAt, deathAt);
   };
 
   // H0: add pixels in rising order; when two components meet, the younger one dies (elder rule).
+  // Unions always keep the older root, so a component's root is its birth pixel (its minimum).
   const parent = new Int32Array(n).fill(-1);
-  const born = new Int32Array(n);
   // Neighbour steps: the first four are the sides, the last four the diagonals.
   const DX = [1, -1, 0, 0, 1, 1, -1, -1];
   const DY = [0, 0, 1, -1, 1, -1, 1, -1];
@@ -158,19 +255,22 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
     const x = p % w;
     const y = (p - x) / w;
     parent[p] = p;
-    born[p] = p;
+    let root = p; // p's component, tracked here so it needs no find
     for (let s = 0; s < connectivity; s++) {
       const qx = x + DX[s];
       const qy = y + DY[s];
       if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
       const q = qy * w + qx;
       if (parent[q] < 0) continue;
-      let a = find(parent, p);
-      let b = find(parent, q);
-      if (a === b) continue;
-      if (rank[born[a]] < rank[born[b]]) [a, b] = [b, a];
-      push(0, born[a], p);
-      parent[a] = b;
+      const other = find(parent, q);
+      if (other === root) continue;
+      const otherOlder = rank[other] < rank[root];
+      const young = otherOlder ? root : other;
+      const old = otherOlder ? other : root;
+      // the young root is p itself on p's first merge: a zero-length bar, skipped cheaply
+      if (young !== p || keepZero) push(0, young, p);
+      parent[young] = old;
+      root = old;
     }
   }
   push(0, order[0], -1);
@@ -196,7 +296,7 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
       let rb = find(dual, b);
       if (ra === rb) return;
       if (older(dualBorn[ra], dualBorn[rb])) [ra, rb] = [rb, ra];
-      push(1, p, dualBorn[ra]);
+      if (dualBorn[ra] !== p || keepZero) push(1, p, dualBorn[ra]);
       dual[ra] = rb;
     };
     for (let k = n - 1; k >= 0; k--) {
@@ -233,7 +333,7 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
       let rb = find(dual, b);
       if (ra === rb) return;
       if (older(dualBorn[ra], dualBorn[rb])) [ra, rb] = [rb, ra];
-      push(1, p, dualBorn[ra]);
+      if (dualBorn[ra] !== p || keepZero) push(1, p, dualBorn[ra]);
       dual[ra] = rb;
     };
     for (let k = n - 1; k >= 0; k--) {
@@ -252,5 +352,5 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
       }
     }
   }
-  return { pairs, width: w, height: h };
+  return result(out.finish(), w, h);
 }

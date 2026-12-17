@@ -15,5 +15,5 @@ export {
 export { componentsAt, naturalClusters, persistenceGap, type NaturalClusters } from "./clusters.js";
 export { landmarks, type Landmarks } from "./landmarks.js";
 export {
-  cubicalPersistence, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid,
+  cubicalPairs, cubicalPersistence, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid,
 } from "./cubical.js";

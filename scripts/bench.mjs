@@ -37,8 +37,11 @@ for (const size of [256, 512, 1024, 2048]) {
       const t0 = performance.now();
       const res = cubicalPersistence({ width: size, height: size, data }, { connectivity });
       const ms = performance.now() - t0;
-      const by = [0, 1].map((d) => res.pairs.filter((p) => p.dim === d).length);
-      console.log(`cubical ${size}x${size} ${kind} c${connectivity}: ${ms.toFixed(0)} ms | bars ${by.join("/")}`);
+      const h1 = res.bars.dim.reduce((a, d) => a + d, 0);
+      const t1 = performance.now();
+      const big = cubicalPersistence({ width: size, height: size, data }, { connectivity, minPersistence: 0.1 });
+      const ms2 = performance.now() - t1;
+      console.log(`cubical ${size}x${size} ${kind} c${connectivity}: ${ms.toFixed(0)} ms | bars ${res.bars.length - h1}/${h1} | minPersistence 0.1: ${ms2.toFixed(0)} ms, ${big.bars.length} bars`);
     }
   }
 }

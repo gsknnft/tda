@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cubicalPersistence, type CubicalPair } from "../src/index.js";
+import { cubicalPairs, cubicalPersistence, type CubicalPair } from "../src/index.js";
 import { rng } from "./helpers.js";
 
 // ---- brute-force oracle: explicit cubical complex + Z/2 linear algebra ----
@@ -180,6 +180,21 @@ describe("cubicalPersistence", () => {
       { dim: 0, birth: 0, death: Infinity, birthAt: 0, deathAt: -1 },
     ]);
     expect(cubicalPersistence([[3, 3, 3]], { keepZeroPersistence: true }).pairs).toHaveLength(3);
+  });
+
+  it("returns the same bars as typed arrays, and filters short ones", () => {
+    const r = rng(11);
+    const grid = { width: 40, height: 30, data: Array.from({ length: 1200 }, () => r()) };
+    const res = cubicalPersistence(grid);
+    expect(res.bars.length).toBe(res.pairs.length);
+    expect(cubicalPairs(res.bars)).toEqual(res.pairs);
+    expect(res.pairs).toBe(res.pairs); // built once
+    const long = cubicalPersistence(grid, { minPersistence: 0.3 }).pairs;
+    expect(long).toEqual(res.pairs.filter((p) => p.death - p.birth > 0.3));
+    expect(long.length).toBeLessThan(res.pairs.length);
+    expect(cubicalPersistence(grid, { minPersistence: 0.3, keepZeroPersistence: true }).pairs).toEqual(long);
+    expect(() => cubicalPersistence(grid, { minPersistence: -1 })).toThrow(/minPersistence/);
+    expect(() => cubicalPersistence(grid, { minPersistence: Number.NaN })).toThrow(/minPersistence/);
   });
 
   it("accepts typed grids and validates input", () => {
