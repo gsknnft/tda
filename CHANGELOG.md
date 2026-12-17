@@ -12,6 +12,7 @@ First release.
 - `embeddingDistances`: compares embedding vectors by direction using chord distance, sqrt(2 (1 - cosine)), which is a true metric. With `naturalClusters(dm, 2)` it gives a topic count; the README covers why embeddings use factor 2 and the measured false-split rate.
 - `DistanceMatrix`, built from points (Euclidean, Manhattan, Chebyshev or a custom metric), a square matrix, a function, phases or a correlation matrix.
 - Diagram distances: bottleneck and p-Wasserstein, with exact handling of essential bars.
+- p-Wasserstein is exact on a sparse graph: "everything to the diagonal" is paid up front, which removes the dense diagonal-to-diagonal block, and only pairs that could beat the diagonal are kept. Rows are added by shortest augmenting paths (Dijkstra on reduced costs), shortest bars first. Matches the dense Hungarian oracle; about 8x faster than it at 650 bars and with no dense n x n matrix, so no size cap.
 - Bottleneck is exact and scales to large diagrams: Hopcroft–Karp with geometric neighbour search (Efrat–Itai–Katz), a nearest-neighbour lower bound, and a bisection over float bit patterns instead of listing all pair distances. Two image diagrams of 60,000 bars each compare in about 2 s.
 - Diagram summaries: Betti numbers and curves, persistent entropy, landscapes, total persistence, and significant bars.
 - Lifetime-weighted persistence images with integrated Gaussian pixels, fixed feature grids and transferable worker output.

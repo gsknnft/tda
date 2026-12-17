@@ -337,7 +337,7 @@ retained zero-length bars can require additional memory.
 - Homology is computed up to dimension 2, with coefficients in Z/2.
 - Filtrations: Vietoris–Rips for point clouds and metrics, and cubical for 2-D images and 3-D volumes. There are no alpha or Čech complexes yet.
 - Volumes are capped at 2^26 voxels (about 400³), and memory runs 100–150 bytes per voxel.
-- Wasserstein uses the Hungarian algorithm, O(n³) in the number of bars: fine for hundreds of bars, not for hundreds of thousands. Bottleneck no longer has that limit — 60,000 bars a side take about 2 s.
+- Wasserstein is exact but grows faster than linearly: about 0.3 s for 650 bars a side and 2 s for 1,600 on image diagrams with many long bars (the candidate graph gets dense there). Bottleneck scales much further: 60,000 bars a side take about 2 s.
 
 ## License
 
