@@ -39,6 +39,26 @@ function bruteBetti(dm: DistanceMatrix, eps: number): number[] {
 }
 
 describe("ripsPersistence: exact diagrams", () => {
+  it("agrees across implicit and explicit H1 clearing on tied and thresholded metrics", () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const r = rng(seed);
+      const dm = DistanceMatrix.fromFunction(18, () => Math.floor(5 * r()));
+      const options = { threshold: 1 + seed % 4, keepZeroPersistence: true };
+      const h1 = ripsPersistence(dm, options);
+      const h2 = ripsPersistence(dm, { ...options, maxDim: 2 });
+      expect(h1.pairs).toEqual(h2.pairs.filter(p => p.dim < 2));
+      expect(h1.stats.apparentPairs[0]).toEqual(h2.stats.apparentPairs[0]);
+    }
+  });
+
+  it("preserves tie order through the radix path including signed zeros", () => {
+    const dm = DistanceMatrix.fromFunction(132, (a, b) => (a + b) % 2 ? -0 : 0);
+    const { stats, pairs } = ripsPersistence(dm, { keepZeroPersistence: true });
+    expect(stats.edges).toBe(8646);
+    expect(stats.apparentPairs).toEqual([8515]);
+    expect(pairs.filter(p => p.dim === 1)).toHaveLength(8515);
+    expect(pairs.every(p => p.birth === 0 && (p.death === 0 || p.death === Infinity))).toBe(true);
+  });
   it("streams tied octahedron faces with the same essential and finite void", () => {
     const points = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]];
     for (const cloud of [points, [...points.slice(2), ...points.slice(0, 2), points[0]]]) {

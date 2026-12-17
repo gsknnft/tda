@@ -316,6 +316,14 @@ not check individual cubical endpoints. After building, run `pnpm bench` for
 JavaScript timings or `node scripts/bench.mjs --h2` for three seeded H2 runs.
 These scripts do not run the native libraries.
 
+Run `node scripts/bench.mjs --rips` for all five seeded Rips cases, three
+runs each, including cumulative peak process RSS. The current engine stores
+retained edges in typed arrays and reconstructs apparent H1 pairs on demand
+when H2 is not requested. In a separate local comparison against `d3c09de`,
+the 2,000-point H1 case fell from 6.70 s to 2.52 s best of three. Peak RSS
+across the run fell from 769 to 251 MiB. The 200-point H2 case went from
+90 to 99 ms. The native comparison above predates this change.
+
 Triangles stream in diameter order. Only unresolved triangles at the current
 diameter need sorting. Apparent pairs are reconstructed if reduction needs them.
 The distance matrix takes O(n²) memory. Large tied batches, reduction state and

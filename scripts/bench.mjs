@@ -17,18 +17,19 @@ const cases = [
   { n: 200, dims: 3, maxDim: 2 },
 ];
 const h2Only = process.argv.includes("--h2");
+const ripsOnly = process.argv.includes("--rips");
 for (const c of cases) {
   const pts = Array.from({ length: c.n }, () => Array.from({ length: c.dims }, r));
   // Draw all preceding inputs so this case uses the full benchmark's seed sequence.
-  if (h2Only) {
-    if (c.maxDim !== 2) continue;
+  if (h2Only || ripsOnly) {
+    if (h2Only && c.maxDim !== 2) continue;
     const times = [];
     for (let run = 0; run < 3; run++) {
       const start = performance.now();
-      ripsPersistence(pts, { maxDim: 2 });
+      ripsPersistence(pts, { maxDim: c.maxDim });
       times.push(performance.now() - start);
     }
-    console.log(`H2 n=${c.n}: ${times.map(Math.round).join(", ")} ms | best ${Math.min(...times).toFixed(0)} ms`);
+    console.log(`H${c.maxDim} n=${c.n}: ${times.map(Math.round).join(", ")} ms | best ${Math.min(...times).toFixed(0)} ms | process peak RSS ${Math.round(process.resourceUsage().maxRSS / 1024)} MiB`);
     continue;
   }
   const t0 = performance.now();
@@ -40,7 +41,7 @@ for (const c of cases) {
 }
 
 // Cubical: white noise (worst case, most bars) and a smooth heightmap with a little noise.
-for (const size of h2Only ? [] : [256, 512, 1024, 2048]) {
+for (const size of h2Only || ripsOnly ? [] : [256, 512, 1024, 2048]) {
   for (const kind of ["noise", "terrain"]) {
     const data = new Float64Array(size * size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

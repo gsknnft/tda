@@ -1,3 +1,4 @@
+import { sortedOrder } from "./cubical.js";
 import { DistanceMatrix } from "./distance.js";
 
 /** One bar of a persistence diagram. An essential class has death = Infinity. */
@@ -137,15 +138,26 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   if (dense) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) dense[i * n + j] = dense[j * n + i] = dm.get(i, j);
   const dist = dense ? (i: number, j: number) => dense[i * n + j] : (i: number, j: number) => dm.get(i, j);
 
-  // Edges in filtration order.
-  const edges: Simplex[] = [];
-  for (let j = 1; j < n; j++) {
-    for (let i = 0; i < j; i++) {
+  // Count first so sparse thresholds allocate space only for retained edges.
+  // Descending combinatorial index plus a stable diameter sort preserves ties.
+  let edgeCount = 0;
+  for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) if (dist(i, j) <= threshold) edgeCount++;
+  const high = new Uint32Array(edgeCount), low = new Uint32Array(edgeCount);
+  const diameter = new Float64Array(edgeCount);
+  let pos = 0;
+  for (let j = n - 1; j > 0; j--) {
+    for (let i = j - 1; i >= 0; i--) {
       const d = dist(i, j);
-      if (d <= threshold) edges.push({ verts: [j, i], key: binom(j, 2) + i, diam: d });
+      if (d > threshold) continue;
+      high[pos] = j;
+      low[pos] = i;
+      diameter[pos++] = d || 0; // radix sort needs canonical +0
     }
   }
-  edges.sort((a, b) => a.diam - b.diam || b.key - a.key);
+  // Avoid the radix histogram setup for small diagrams.
+  const order = edgeCount < 8192
+    ? Uint32Array.from({ length: edgeCount }, (_, i) => i).sort((a, b) => diameter[a] - diameter[b])
+    : sortedOrder(diameter);
 
   // H0: union-find; a merge kills the younger component, and that edge's cohomology column
   // is cleared (it is the pivot of a vertex coboundary).
@@ -154,18 +166,20 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
     while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
     return x;
   };
-  const columns: Simplex[] = [];
+  const clearedEdges = new Uint8Array(maxDim ? edgeCount : 0);
   let components = n;
-  for (const e of edges) {
-    const a = find(e.verts[0]), b = find(e.verts[1]);
-    if (a === b) { columns.push(e); continue; }
+  for (const e of order) {
+    const a = find(high[e]), b = find(low[e]);
+    if (a === b) continue;
+    if (maxDim) clearedEdges[e] = 1;
     parent[Math.max(a, b)] = Math.min(a, b);
     components--;
-    add(0, 0, e.diam);
+    add(0, 0, diameter[e]);
+    if (components === 1) break;
   }
   for (let c = 0; c < components; c++) add(0, 0, Infinity);
 
-  const stats = { vertices: n, edges: edges.length, columns: [] as number[], apparentPairs: [] as number[] };
+  const stats = { vertices: n, edges: edgeCount, columns: [] as number[], apparentPairs: [] as number[] };
   const heap = new CofaceHeap(budget);
 
   /** Index of s + v: vertices above v keep their position, v slots in, the rest shift down one. */
@@ -209,27 +223,28 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
     }
     return -1;
   };
-  // Reconstruct an apparent triangle only when its tetrahedron is needed
-  // during reduction. Unrank the combinatorial index, then remove the largest
-  // vertex preserving the diameter to get the latest facet.
-  const implicitOwner = (key: number, diam: number): Owner | undefined => {
-    const tetra: number[] = [];
+
+  // Recover apparent pairs on demand by unranking their cofaces and
+  // removing the largest vertex that preserves the diameter.
+  const implicitOwner = (dim: number, key: number, diam: number): Owner | undefined => {
+    const coface: number[] = [];
     let hi = n;
-    for (let k = 4; k > 0; k--) {
+    for (let k = dim + 2; k > 0; k--) {
       let lo = k - 1;
       while (lo + 1 < hi) {
         const mid = (lo + hi) >>> 1;
         if (binom(mid, k) <= key) lo = mid;
         else hi = mid;
       }
-      tetra.push(lo);
+      coface.push(lo);
       key -= binom(lo, k);
       hi = lo;
     }
-    for (const v of tetra) {
-      const verts = tetra.filter(u => u !== v);
+    for (const v of coface) {
+      const verts = coface.filter(u => u !== v);
       const [a, b, c] = verts;
-      if (Math.max(dist(a, b), dist(a, c), dist(b, c)) !== diam) continue;
+      const span = dim === 1 ? dist(a, b) : Math.max(dist(a, b), dist(a, c), dist(b, c));
+      if (span !== diam) continue;
       const simplex = { verts, key: keyOf(verts), diam };
       return zeroCofaceVertex(simplex) === v ? { simplex, extra: [] } : undefined;
     }
@@ -239,23 +254,22 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   const owner = new Map<number, Owner>();
   const lookup = (dim: number, key: number, diam: number) => {
     let found = owner.get(key);
-    if (!found && dim === 2) {
-      found = implicitOwner(key, diam);
+    if (!found && (dim === 2 || maxDim === 1)) {
+      found = implicitOwner(dim, key, diam);
       if (found) owner.set(key, found);
     }
     return found;
   };
 
-  const reduce = (s: Simplex, dim: number) => {
+  const reduce = (s: Simplex, dim: number, v = zeroCofaceVertex(s)) => {
     // Emergent pair: an unclaimed equal-diameter first coface is already
     // the pivot, even if this column isn't its latest facet.
-    const v = zeroCofaceVertex(s);
     if (v >= 0) {
       const key = cofaceKey(s, v);
       if (!lookup(dim, key, s.diam)) {
         owner.set(key, { simplex: s, extra: [] });
         add(dim, s.diam, s.diam);
-        return v;
+        return;
       }
     }
     // Full reduction: add owners' columns until the pivot is new (or nothing is left).
@@ -277,21 +291,28 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
         toggle(x);
       }
     }
-    return -1;
   };
 
   if (maxDim >= 1) {
     let apparent = 0;
-    // Union-find retained filtration order.
-    for (let i = columns.length - 1; i >= 0; i--) {
-      const edge = columns[i];
-      const v = reduce(edge, 1);
-      if (v >= 0) {
-        const [a, b] = edge.verts;
-        if ((a < v || dist(b, v) < edge.diam) && (b < v || dist(a, v) < edge.diam)) apparent++;
+    // H2 needs all H1 pivot keys for clearing. For H1 alone the common
+    // apparent pairs can be skipped without materializing an edge or owner.
+    for (let i = edgeCount - 1; i >= 0; i--) {
+      const e = order[i];
+      if (clearedEdges[e]) continue;
+      const a = high[e], b = low[e], diam = diameter[e];
+      let v = n - 1;
+      while (v >= 0 && (v === a || v === b || dist(a, v) > diam || dist(b, v) > diam)) v--;
+      if (v >= 0 && (a < v || dist(b, v) < diam) && (b < v || dist(a, v) < diam)) {
+        apparent++;
+        if (maxDim === 1) {
+          add(1, diam, diam);
+          continue;
+        }
       }
+      reduce({ verts: [a, b], key: binom(a, 2) + b, diam }, 1, v);
     }
-    stats.columns.push(columns.length);
+    stats.columns.push(edgeCount - (n - components));
     stats.apparentPairs.push(apparent);
   }
 
@@ -303,8 +324,8 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
     const neighbors = new Int32Array(n);
     // Stream one diameter at a time. Assign each triangle to the largest-key
     // edge attaining its diameter, including ties.
-    for (let i = edges.length - 1; i >= 0; i--) {
-      const { verts: [a, b], diam } = edges[i];
+    for (let i = edgeCount - 1; i >= 0; i--) {
+      const e = order[i], a = high[e], b = low[e], diam = diameter[e];
       let size = 0;
       for (let v = n - 1; v >= 0; v--) {
         if (v !== a && v !== b && dist(a, v) <= diam && dist(b, v) <= diam) neighbors[size++] = v;
@@ -336,7 +357,7 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
           batch.push({ verts: [x, y, z], key, diam });
         }
       }
-      if (i === 0 || edges[i - 1].diam !== diam) {
+      if (i === 0 || diameter[order[i - 1]] !== diam) {
         if (batch.length > 1) batch.sort((a, b) => a.key - b.key);
         for (const triangle of batch) reduce(triangle, 2);
         batch.length = 0;
