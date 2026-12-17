@@ -17,6 +17,19 @@ them, choose **Use example**, or reload. The browser runs TDA in a module
 worker and reuses grid barcodes as you move the threshold. The loopback
 server only serves static assets. The demo limits files to 8 MiB each.
 
+Below each example, **Persistence image** plots finite bars by birth and
+lifetime alongside their Gaussian heatmap. Start with Time series, select H1,
+and move the noise control. Compare that to Terrain, where a change in water
+level changes the displayed slice but leaves the full elevation diagram intact.
+Change the smoothing and resolution to see their effect on the same bars.
+
+**Save feature vector** exports raw row-major pixel masses, dimension, grid,
+bandwidth and preprocessing metadata. The color scale is relative to each
+image's peak. The demo normalizes distances and levels before building
+features. Imported clouds, signals and grids use per-file scales, so use
+shared training-set scales instead when absolute differences matter. Time
+series use at most 128 four-coordinate delay vectors for this visualization.
+
 | View | Accepted input | What to try |
 |---|---|---|
 | Terrain | Rectangular CSV of elevations, no header, at least 2 × 2 and up to 262,144 cells | Raise the water level in the original elevation units. The plot marks up to 200 basin minima. |

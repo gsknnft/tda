@@ -1,10 +1,13 @@
 import { field, cloud, waveform } from "/demo/samples.js";
 import { formats, readData } from "/demo/imports.js";
 import { wrapWorker } from "/dist/index.js";
+import { explorer } from "./explorer.js";
+import { gridFeatures, signalFeatures, cloudFeatures } from "./features.js";
 
 const $ = selector => document.querySelector(selector);
 const canvas = $("canvas"), ctx = canvas.getContext("2d");
 const worker = wrapWorker(new Worker("/dist/worker.js", { type: "module" }));
+const features = explorer(worker);
 const slider = $("#control");
 const colors = ["#88e7c1", "#ffba73", "#c7afff", "#8ad9ff"];
 const examples = [
@@ -56,6 +59,8 @@ async function drawGrid(level, token) {
   const { width, height, data, pending } = grids.get(mode);
   const { bars } = await pending;
   if (token !== version) return;
+  const source = grids.get(mode);
+  source.features ??= gridFeatures(bars, units(0), units(100));
   let next = Infinity, holes = 0, count = 0;
   const minima = [];
   for (let i = 0; i < bars.length; i++) {
@@ -86,11 +91,14 @@ async function drawGrid(level, token) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(tile, left, top, width * scale, height * scale);
   const stats = { width, height, regions: count, holes };
-  if (image) return show(count + " connected regions", holes + " holes · side-connected pixels", stats);
-  for (const i of minima) dot(left + (i % width + 0.5) * scale, top + (Math.floor(i / width) + 0.5) * scale, 6, "#fff");
-  stats.nextMerge = Number.isFinite(next) ? units(next) : null;
-  const message = stats.nextMerge === null ? "No further merges." : "Next merge at level " + display(stats.nextMerge);
-  show(count + (count === 1 ? " lake" : " lakes"), message + (count > 200 ? " Showing 200 minima." : ""), stats);
+  if (image) show(count + " connected regions", holes + " holes · side-connected pixels", stats);
+  else {
+    for (const i of minima) dot(left + (i % width + 0.5) * scale, top + (Math.floor(i / width) + 0.5) * scale, 6, "#fff");
+    stats.nextMerge = Number.isFinite(next) ? units(next) : null;
+    const message = stats.nextMerge === null ? "No further merges." : "Next merge at level " + display(stats.nextMerge);
+    show(count + (count === 1 ? " lake" : " lakes"), message + (count > 200 ? " Showing 200 minima." : ""), stats);
+  }
+  features.set(source.features, report);
 }
 
 async function clusters(value, token) {
@@ -118,6 +126,7 @@ async function clusters(value, token) {
   });
   show(result.count + (result.count === 1 ? " group" : " groups"), "Connection distance " + display(result.scale),
     { ...result, names: semantic ? names : undefined });
+  features.set(cloudFeatures(points, semantic, !input), report);
 }
 
 async function signal(value, token) {
@@ -149,10 +158,12 @@ async function signal(value, token) {
   show("Cycle score " + scores.map(s => s.score.toFixed(2)).join(" → "),
     changeAt.length ? "Change window starts (zero-based) " + changeAt.join(", ") : "No changes detected.",
     { scores: scores.map(s => s.score), middle, changeAt, window: 64, step, delay });
+  features.set(signalFeatures(series, delay), report);
 }
 
 let timer;
-function update() {
+function update(defaultDim) {
+  features.reset(defaultDim);
   const value = Number(slider.value), token = ++version;
   $("output").textContent = display(units(value));
   $("#save").disabled = true;
@@ -161,7 +172,10 @@ function update() {
     try {
       await (mode < 2 ? drawGrid : mode === 3 ? signal : clusters)(value, token);
     } catch (error) {
-      if (token === version) $("#result").textContent = error.message + ". Reload to restart.";
+      if (token === version) {
+        features.error();
+        $("#result").textContent = error.message + ". Reload to restart.";
+      }
     }
   }, mode === 3 || (mode >= 2 && imports.has(mode)) ? 120 : 0);
 }
@@ -187,7 +201,7 @@ function select(index) {
   Object.assign(slider, { min, max, step, value });
   ctx.clearRect(0, 0, 960, 640);
   $("#result").textContent = "Computing…";
-  update();
+  update(index === 1 || index === 3 ? 1 : 0);
 }
 const buttons = examples.map(([name], i) => {
   const button = document.createElement("button");
@@ -196,7 +210,7 @@ const buttons = examples.map(([name], i) => {
   $("nav").append(button);
   return button;
 });
-slider.oninput = update;
+slider.oninput = () => update();
 $("#open").onclick = () => $("#file").click();
 $("#file").onchange = async event => {
   const file = event.target.files[0];

@@ -28,6 +28,27 @@
 <button id="save" disabled>Save results</button>
 </article>
 </section>
+<section class="features" aria-labelledby="feature-title">
+  <div>
+    <small>DIAGRAM → VECTOR</small>
+    <h2 id="feature-title">Persistence image</h2>
+    <p>Each dot marks when a feature appears and how long it lasts. Longer-lived features add more weight to the heatmap.</p>
+    <p id="transform"></p>
+    <label>Dimension <select id="feature-dim"><option value="0">H0 · Groups</option><option value="1">H1 · Loops</option></select></label>
+    <label>Grid <select id="resolution"><option value="12">12 × 12</option><option value="24" selected>24 × 24</option><option value="48">48 × 48</option></select></label>
+    <label for="sigma">Smoothing σ <output id="bandwidth">0.05</output></label>
+    <input id="sigma" type="range" min="0.01" max="0.20" step="0.01" value="0.05">
+    <button id="save-image" disabled>Save feature vector</button>
+  </div>
+  <div>
+    <div id="feature-plots" hidden>
+      <figure><canvas id="diagram" width="480" height="480" role="img" aria-label="Birth versus lifetime scatter plot"></canvas><figcaption>Finite bars</figcaption></figure>
+      <figure><canvas id="heatmap" width="480" height="480" role="img" aria-label="Lifetime-weighted Gaussian mass by pixel"></canvas><figcaption>Low mass → high mass</figcaption></figure>
+    </div>
+    <strong role="status" id="feature-status"></strong>
+    <small>Birth → &nbsp; Lifetime ↑ &nbsp; · &nbsp; Color uses square-root scaling relative to the peak. Saved values are unscaled.</small>
+  </div>
+</section>
 </main>
 <script type="module" src="/demo/app.js"></script>
 </html>

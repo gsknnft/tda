@@ -29,4 +29,17 @@ article,.plot{min-width:0}
 #save{margin-top:6px}
 #result{padding:16px 0;border-top:1px solid #d4d9cc;min-height:106px}
 strong{display:block;font-size:23px}
+.features{margin-top:20px;padding:clamp(16px,3vw,32px);gap:24px;grid-template-columns:1fr 2.2fr;align-items:center}
+.features p{min-height:0;font-size:14px}
+.features h2{margin:.25em 0}
+.features label{font-size:14px;margin-top:12px}
+.features select{padding:6px;border:1px solid #bec9bd;background:#f5f3ec;border-radius:6px;color:inherit;font:inherit}
+#sigma{width:100%;accent-color:#147969;margin:14px 0}
+#save-image{background:#173830;color:white}
+#feature-plots:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.features figure{margin:0;text-align:center;color:#486359;font-size:14px}
+.features canvas{border-radius:10px;margin-bottom:6px}
+#feature-status{font-size:16px;margin:16px 0 4px}
+@media(max-width:800px){.features{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){#feature-plots:not([hidden]){grid-template-columns:1fr}}
 @media(max-width:800px){section{grid-template-columns:1fr}main{padding:18px}button{padding:7px 11px}p{min-height:0}}
