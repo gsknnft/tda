@@ -45,15 +45,18 @@ export interface NaturalClusters {
  * nothing stands out and the data is one cluster (plus any bars that never die).
  *
  * Only the single biggest drop is tested, so the many tiny ratios between near-zero merge
- * scales inside a dense cluster can never split it.
+ * scales inside a dense cluster can never split it. A cut must also leave no more clusters
+ * than half the points: otherwise one duplicate (merge scale 0) below an even spacing would
+ * "win" and make every point its own cluster.
  */
 export function persistenceGap(items: readonly Bar[], factor = 3): { count: number; scale: number } {
   if (!(factor > 1)) throw new Error("factor must be greater than 1");
   const essential = items.filter((b) => !Number.isFinite(b.death)).length;
   const deaths = items.filter((b) => Number.isFinite(b.death)).map((b) => b.death).sort((a, b) => b - a);
+  const maxCuts = Math.floor((deaths.length + essential) / 2) - essential;
   let cut = 0;
   let drop = 0;
-  for (let k = 1; k < deaths.length; k++) {
+  for (let k = 1; k <= Math.min(maxCuts, deaths.length - 1); k++) {
     const d = deaths[k - 1] - deaths[k];
     if (d > drop) { drop = d; cut = k; }
   }

@@ -171,6 +171,16 @@ describe("clusters", () => {
     expect(naturalClusters([[0], [1], [2], [3], [4]]).count).toBe(1);
   });
 
+  it("does not split an even spacing because one point is (nearly) duplicated", () => {
+    expect(naturalClusters([[0], [0], [0.1], [0.2], [0.3], [0.4]]).count).toBe(1);
+    expect(naturalClusters([[0], [0.001], [0.1], [0.2], [0.3], [0.4]]).count).toBe(1);
+    const r = rng(5);
+    const blob = Array.from({ length: 60 }, () => [r(), r()]);
+    expect(naturalClusters([...blob, blob[0], blob[1], blob[2]]).count).toBe(1);
+    const groups = [[0], [0.1], [0.2], [9], [9.1], [9.2]];
+    expect(naturalClusters([...groups, [0], [9]]).count).toBe(2);
+  });
+
   it("persistenceGap needs a clear jump", () => {
     const at = (...d: number[]) => d.map((death) => ({ birth: 0, death }));
     expect(persistenceGap([...at(1, 1, 1), { birth: 0, death: Infinity }])).toEqual({ count: 1, scale: 1 });
