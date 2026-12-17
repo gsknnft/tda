@@ -145,6 +145,24 @@ The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `na
 - **Errors** reject the promise.
 - **On a main thread,** importing `@gsknnft/tda/worker` does nothing.
 
+## Embeddings
+
+```ts
+import { embeddingDistances, naturalClusters, ripsPersistence } from "@gsknnft/tda";
+
+const dm = embeddingDistances(vectors); // direction only: sqrt(2 (1 - cosine)), a true metric
+naturalClusters(dm, 2).count;           // how many separate topics, without choosing k
+ripsPersistence(dm);                    // or the full shape: loops in embedding space
+```
+
+**Use `factor: 2` for embeddings.** In high dimensions distances concentrate. Topics can be at most √2 apart (orthogonal), while the loosest link inside a topic sits near the typical pairwise distance. So the gap ratio rarely reaches the default 3.
+
+Measured on random directions, i.e. no topics at all, at 4 to 384 dimensions: factor 2 split them **0 times in 150 trials**.
+
+The rule is that topics are found when the loosest link inside each one is less than half the distance between them. Overlapping topics read as one group, which is the honest answer for single-linkage.
+
+All the tests here use synthetic topics. Real embedding sets can chain topics together through bridging documents. If they do, look at `ripsPersistence` or `landmarks` rather than trusting a count of 1.
+
 ## Large clouds: landmarks
 
 Full Rips is O(n²) in memory and often worse in time. For big clouds, compute the diagram on a farthest-point sample:

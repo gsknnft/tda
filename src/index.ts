@@ -1,5 +1,6 @@
 export {
-  DistanceMatrix, chebyshev, circularDistance, euclidean, manhattan, phaseDistances, similarityToDistance, type Metric,
+  DistanceMatrix, chebyshev, circularDistance, embeddingDistances, euclidean, manhattan, phaseDistances, similarityToDistance,
+  type Metric,
 } from "./distance.js";
 export { ripsPersistence, type PersistencePair, type RipsOptions, type RipsResult } from "./rips.js";
 export {

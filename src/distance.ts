@@ -150,3 +150,37 @@ export function similarityToDistance(rows: ArrayLike<ArrayLike<number>>, toleran
     return Math.sqrt(Math.max(0, 2 * (1 - Math.min(1, s))));
   });
 }
+
+/**
+ * Distances between embedding vectors (text, image or any model embeddings), by direction
+ * only: each vector is scaled to unit length, then compared by Euclidean (chord) distance,
+ * sqrt(2 (1 - cosine similarity)). Unlike 1 - cosine, this is a true metric, so the Rips
+ * stability guarantees apply. Zero vectors have no direction and are an error.
+ */
+export function embeddingDistances(vectors: ArrayLike<ArrayLike<number>>): DistanceMatrix {
+  const n = vectors.length;
+  if (n === 0) return DistanceMatrix.fromFunction(0, () => 0);
+  const dim = vectors[0].length;
+  if (dim === 0) throw new Error("embeddings must have at least one dimension");
+  const unit = new Float64Array(n * dim);
+  for (let i = 0; i < n; i++) {
+    const v = vectors[i];
+    if (v.length !== dim) throw new Error(`embedding ${i} has ${v.length} dimensions, expected ${dim}`);
+    let norm = 0;
+    for (let k = 0; k < dim; k++) {
+      const x = v[k];
+      if (!Number.isFinite(x)) throw new Error(`embedding ${i} has a non-finite value`);
+      norm += x * x;
+    }
+    if (norm === 0) throw new Error(`embedding ${i} is the zero vector`);
+    const scale = 1 / Math.sqrt(norm);
+    for (let k = 0; k < dim; k++) unit[i * dim + k] = v[k] * scale;
+  }
+  return DistanceMatrix.fromFunction(n, (i, j) => {
+    let dot = 0;
+    const a = i * dim;
+    const b = j * dim;
+    for (let k = 0; k < dim; k++) dot += unit[a + k] * unit[b + k];
+    return Math.sqrt(Math.max(0, 2 * (1 - Math.min(1, dot))));
+  });
+}

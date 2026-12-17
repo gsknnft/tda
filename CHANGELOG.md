@@ -8,6 +8,7 @@ First release.
 - `cubicalPersistence`: exact H0 and H1 of 2-D images and heightmaps under the sublevel filtration, with 4- or 8-connectivity. Every bar reports the pixels where it is born and dies. It runs a radix sort, then union-find, and gets H1 by duality.
 - Cubical results also come as typed arrays (`bars`), with `pairs` built lazily. `minPersistence` drops short bars at the source.
 - `@gsknnft/tda/worker` with `wrapWorker`: run the heavy functions in a Web Worker or a Node worker_threads Worker, with the same API as promises. Cubical buffers are transferred.
+- `embeddingDistances`: compares embedding vectors by direction using chord distance, sqrt(2 (1 - cosine)), which is a true metric. With `naturalClusters(dm, 2)` it gives a topic count; the README covers why embeddings use factor 2 and the measured false-split rate.
 - `DistanceMatrix`, built from points (Euclidean, Manhattan, Chebyshev or a custom metric), a square matrix, a function, phases or a correlation matrix.
 - Diagram distances: bottleneck and p-Wasserstein, with exact handling of essential bars.
 - Diagram summaries: Betti numbers and curves, persistent entropy, landscapes, total persistence, and significant bars.

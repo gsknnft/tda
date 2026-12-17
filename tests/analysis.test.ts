@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DistanceMatrix, bars, bettiCurve, bottleneck, componentsAt, delayEmbedding, detectRegimeChanges, landmarks, landscape,
+  DistanceMatrix, bars, bettiCurve, bottleneck, componentsAt, delayEmbedding, detectRegimeChanges, embeddingDistances, landmarks, landscape,
   linspace, naturalClusters, periodicity, persistenceGap, persistentEntropy, phaseDistances, ripsPersistence, significant, similarityToDistance,
   topologicalDrift, totalPersistence, wasserstein, type Bar,
 } from "../src/index.js";
@@ -202,6 +202,48 @@ describe("clusters", () => {
     expect(DistanceMatrix.fromSquare(sq).enclosingRadius()).toBe(2);
     expect(DistanceMatrix.fromSquare(sq).subset([2, 0]).toSquare()).toEqual([[0, 2], [2, 0]]);
     expect(() => DistanceMatrix.fromSquare(sq).subset([3])).toThrow(/range/);
+  });
+});
+
+describe("embeddings", () => {
+  const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+
+  it("measures direction only, as a true metric", () => {
+    const dm = embeddingDistances([[1, 0], [0, 3], [-2, 0], [5, 0]]);
+    expect(dm.get(0, 1)).toBeCloseTo(Math.SQRT2);
+    expect(dm.get(0, 2)).toBeCloseTo(2);
+    expect(dm.get(0, 3)).toBe(0);
+    expect(() => embeddingDistances([[1, 0], [0, 0]])).toThrow(/zero vector/);
+    expect(() => embeddingDistances([[1, 0], [1]])).toThrow(/dimensions/);
+    expect(() => embeddingDistances([[1, Number.NaN]])).toThrow(/non-finite/);
+    expect(embeddingDistances([]).size).toBe(0);
+  });
+
+  // factor 2 for embeddings: distances concentrate in high dimensions (see README).
+  const topicDocs = (r: () => number, noise: number) => {
+    const centres = Array.from({ length: 3 }, () => Array.from({ length: 128 }, () => gauss(r)));
+    return centres.flatMap((c) => Array.from({ length: 30 }, () => c.map((x) => (x + noise * gauss(r)) * (1 + 4 * r()))));
+  };
+
+  it("counts well-separated synthetic topics at factor 2", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      // noise 0.15: loosest in-topic link ~0.5, topics ~1.3 apart (ratio ~2.6)
+      const topics = naturalClusters(embeddingDistances(topicDocs(rng(seed), 0.15)), 2);
+      expect(topics.count).toBe(3);
+      expect(topics.labels.every((l, i) => l === topics.labels[Math.floor(i / 30) * 30])).toBe(true);
+    }
+  });
+
+  it("reads overlapping topics and random directions as one group", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = rng(seed);
+      // noise 0.5: in-topic links ~0.8 against ~1.3 between (ratio ~1.5): not separable
+      expect(naturalClusters(embeddingDistances(topicDocs(r, 0.5)), 2).count).toBe(1);
+      for (const dim of [8, 128, 384]) {
+        const random = Array.from({ length: 90 }, () => Array.from({ length: dim }, () => gauss(r)));
+        expect(naturalClusters(embeddingDistances(random), 2).count).toBe(1);
+      }
+    }
   });
 });
 
