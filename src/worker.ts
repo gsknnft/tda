@@ -18,7 +18,8 @@ interface NodePort {
   postMessage(message: unknown, transfer: ArrayBufferLike[]): void;
 }
 
-function connect(): Port {
+/** The port to the spawning thread, or null on a main thread (where importing this is a no-op). */
+function connect(): Port | null {
   const g = globalThis as unknown as {
     addEventListener?: (type: "message", handler: (event: { data: WorkerRequest }) => void) => void;
     postMessage?: (message: unknown, transfer: ArrayBufferLike[]) => void;
@@ -28,18 +29,21 @@ function connect(): Port {
   if (parentPort) {
     return { listen: (handler) => parentPort.on("message", handler), post: (m, t) => parentPort.postMessage(m, t) };
   }
-  if (typeof g.addEventListener === "function" && typeof g.postMessage === "function") {
+  // A dedicated Web Worker has postMessage/addEventListener on its global scope but no `document`;
+  // a browser window has both, and must not be mistaken for a worker.
+  const inWorker = typeof (globalThis as { document?: unknown }).document === "undefined";
+  if (inWorker && typeof g.addEventListener === "function" && typeof g.postMessage === "function") {
     const { addEventListener, postMessage } = g;
     return {
       listen: (handler) => addEventListener.call(globalThis, "message", (event) => handler(event.data)),
       post: (m, t) => postMessage.call(globalThis, m, t),
     };
   }
-  throw new Error("@gsknnft/tda/worker must be loaded inside a Web Worker or a worker_threads Worker");
+  return null;
 }
 
 const port = connect();
-port.listen((request) => {
+port?.listen((request) => {
   const { response, transfer } = handleRequest(request);
   port.post(response, transfer);
 });

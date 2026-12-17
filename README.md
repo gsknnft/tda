@@ -65,15 +65,19 @@ This is the sublevel filtration: the pixels with value ≤ t, as t rises.
 - **H1 bars are enclosed holes.** Each is born when a ring closes and dies when the highest pixel inside fills it.
 - **For peaks and ridges, pass the negated values.**
 
+Large or noisy images produce a lot of tiny bars:
+- `minPersistence: 0.1` keeps only the bars that matter. A 2048² heightmap goes from 784,000 bars to 219.
+- `result.bars` holds the same bars as typed arrays (`dim`, `birth`, `death`, `birthAt`, `deathAt`), with no object per bar. `result.pairs` is built from it the first time you read it.
+
 `connectivity: 4` (the default) treats pixels as grid points, so diagonal neighbours don't touch. `8` treats them as closed squares that touch at corners.
 
 It runs one sort, a radix sort on the float bits, then union-find. H1 comes by duality, from the complement merged in falling order. Measured on a single thread on a laptop:
 
 | Image | Time |
 |---|---|
-| 1024 × 1024 heightmap | 0.3 s |
-| 1024 × 1024 white noise, the worst case | 0.6–0.9 s |
-| 2048 × 2048 | 3–5 s |
+| 1024 × 1024 heightmap | 0.25 s |
+| 1024 × 1024 white noise, the worst case | 0.5–0.6 s |
+| 2048 × 2048 heightmap / white noise | 1.9 s / 3.8–4.6 s |
 
 Correctness is checked against a brute-force oracle. It builds both cubical complexes explicitly and compares the rank of H_k(X_s) → H_k(X_t), for every pair of levels s ≤ t, on 576 random images with heavy ties, signed values and -0. That pins down the whole diagram, not just the Betti numbers.
 
@@ -114,6 +118,32 @@ persistenceGap(h0Bars); // { count, scale }: the cut naturalClusters uses, for b
 ```
 
 `naturalClusters` sorts the scales at which components merge and finds the biggest drop between neighbours. If the scale above the drop is at least 3× the one below it (`factor`), the components above it are separate clusters. Otherwise the data is one cluster. Uniform noise stays one cluster at any density: the tests check 200 random points in the square and on the circle, over 6 seeds each.
+
+## Off the main thread
+
+Big jobs block whatever thread they run on. To keep a page or server responsive, run them in a worker: a Web Worker or Node `worker_threads`, with the same API.
+
+```ts
+import { wrapWorker } from "@gsknnft/tda";
+import TdaWorker from "@gsknnft/tda/worker?worker"; // Vite; or new Worker(new URL(...), { type: "module" })
+
+const tda = wrapWorker(new TdaWorker());
+const { bars } = await tda.cubicalPersistence({ width, height, data }, { minPersistence: 0.05 });
+tda.terminate();
+```
+
+```ts
+// Node
+import { Worker } from "node:worker_threads";
+import { createRequire } from "node:module";
+const tda = wrapWorker(new Worker(createRequire(import.meta.url).resolve("@gsknnft/tda/worker")));
+```
+
+The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `naturalClusters`, `periodicity`, `detectRegimeChanges`, `wasserstein` and `bottleneck`.
+- **Inputs** are copied into the worker. For a distance matrix, pass point clouds or a plain `number[][]`, not a `DistanceMatrix` instance.
+- **Cubical results** come back as transferred typed arrays, so there's no copy.
+- **Errors** reject the promise.
+- **On a main thread,** importing `@gsknnft/tda/worker` does nothing.
 
 ## Large clouds: landmarks
 
