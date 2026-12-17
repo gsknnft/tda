@@ -1,0 +1,41 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
+import { describe, expect, it } from "vitest";
+import { cubicalPersistence, handleRequest, ripsPersistence, wrapWorker } from "../src/index.js";
+
+const square = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const ring = [[9, 9, 9, 9, 9], [9, 0, 0, 0, 9], [9, 0, 9, 0, 9], [9, 0, 0, 0, 9], [9, 9, 9, 9, 9]];
+
+describe("worker protocol", () => {
+  it("runs a request and transfers cubical buffers", () => {
+    const rips = handleRequest({ id: 1, fn: "ripsPersistence", args: [square] });
+    expect(rips.response).toEqual({ id: 1, ok: true, value: ripsPersistence(square) });
+    expect(rips.transfer).toEqual([]);
+
+    const cubical = handleRequest({ id: 2, fn: "cubicalPersistence", args: [ring] });
+    expect(cubical.transfer).toHaveLength(5);
+    expect(cubical.response.ok && (cubical.response.value as { bars: unknown }).bars).toEqual(cubicalPersistence(ring).bars);
+  });
+
+  it("reports errors and refuses unknown functions", () => {
+    expect(handleRequest({ id: 3, fn: "ripsPersistence", args: [[[0], [0, 1]]] }).response).toMatchObject({ id: 3, ok: false });
+    const sneaky = handleRequest({ id: 4, fn: "constructor" as "bottleneck", args: [] }).response;
+    expect(sneaky).toEqual({ id: 4, ok: false, error: "unknown function: constructor" });
+  });
+
+  const built = fileURLToPath(new URL("../dist/worker.js", import.meta.url));
+  it.skipIf(!existsSync(built))("round-trips through a real worker_threads Worker (built dist)", async () => {
+    const tda = wrapWorker(new Worker(built));
+    try {
+      const [rips, cubical] = await Promise.all([tda.ripsPersistence(square), tda.cubicalPersistence(ring)]);
+      expect(rips.pairs).toEqual(ripsPersistence(square).pairs);
+      expect(cubical.pairs).toEqual(cubicalPersistence(ring).pairs);
+      expect(cubical.bars.birth).toBeInstanceOf(Float64Array);
+      await expect(tda.ripsPersistence([[0], [0, 1]])).rejects.toThrow(/coordinates/);
+      expect(await tda.bottleneck([{ birth: 0, death: 1 }], [])).toBeCloseTo(0.5);
+    } finally {
+      tda.terminate();
+    }
+  });
+});

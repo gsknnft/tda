@@ -1,0 +1,83 @@
+import type { NaturalClusters } from "./clusters.js";
+import { cubicalPairs, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid } from "./cubical.js";
+import type { Bar } from "./diagram.js";
+import type { RipsOptions, RipsResult } from "./rips.js";
+import type { PeriodicityOptions, PeriodicityResult, RegimeOptions, RegimeResult } from "./timeseries.js";
+import type { WorkerFunction, WorkerResponse } from "./worker-core.js";
+
+/** A Web Worker or a Node worker_threads Worker running `@gsknnft/tda/worker`. */
+export interface WorkerLike {
+  postMessage(message: unknown): void;
+  terminate(): unknown;
+  addEventListener?(type: "message", handler: (event: { data: unknown }) => void): void;
+  on?(event: "message", handler: (data: unknown) => void): void;
+}
+
+type Points = number[][];
+
+/** The same functions as the package, run on the worker. Inputs are copied (structured clone). */
+export interface TdaWorker {
+  ripsPersistence(input: Points, options?: RipsOptions): Promise<RipsResult>;
+  cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
+  naturalClusters(input: Points, factor?: number): Promise<NaturalClusters>;
+  periodicity(series: number[], options?: PeriodicityOptions): Promise<PeriodicityResult>;
+  detectRegimeChanges(series: number[], options: RegimeOptions): Promise<RegimeResult>;
+  wasserstein(a: Bar[], b: Bar[], p?: number): Promise<number>;
+  bottleneck(a: Bar[], b: Bar[]): Promise<number>;
+  /** Stop the worker; calls still waiting are rejected. */
+  terminate(): void;
+}
+
+/** Wrap a worker running `@gsknnft/tda/worker` in a promise API. */
+export function wrapWorker(worker: WorkerLike): TdaWorker {
+  let nextId = 1;
+  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  const receive = (data: unknown) => {
+    const message = data as WorkerResponse;
+    const call = pending.get(message.id);
+    if (!call) return;
+    pending.delete(message.id);
+    if (message.ok) call.resolve(message.value);
+    else call.reject(new Error(message.error));
+  };
+  if (typeof worker.addEventListener === "function") worker.addEventListener("message", (event) => receive(event.data));
+  else if (typeof worker.on === "function") worker.on("message", receive);
+  else throw new Error("worker must support addEventListener('message') or on('message')");
+
+  const call = (fn: WorkerFunction, args: unknown[]) =>
+    new Promise<unknown>((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      worker.postMessage({ id, fn, args });
+    });
+
+  return {
+    ripsPersistence: (input, options) => call("ripsPersistence", [input, options]) as Promise<RipsResult>,
+    async cubicalPersistence(input, options) {
+      const { bars, width, height } = (await call("cubicalPersistence", [input, options])) as {
+        bars: CubicalBars;
+        width: number;
+        height: number;
+      };
+      let pairs: CubicalPair[] | undefined;
+      return {
+        bars,
+        width,
+        height,
+        get pairs() {
+          return (pairs ??= cubicalPairs(bars));
+        },
+      };
+    },
+    naturalClusters: (input, factor) => call("naturalClusters", [input, factor]) as Promise<NaturalClusters>,
+    periodicity: (series, options) => call("periodicity", [series, options]) as Promise<PeriodicityResult>,
+    detectRegimeChanges: (series, options) => call("detectRegimeChanges", [series, options]) as Promise<RegimeResult>,
+    wasserstein: (a, b, p) => call("wasserstein", [a, b, p]) as Promise<number>,
+    bottleneck: (a, b) => call("bottleneck", [a, b]) as Promise<number>,
+    terminate() {
+      worker.terminate();
+      for (const { reject } of pending.values()) reject(new Error("worker terminated"));
+      pending.clear();
+    },
+  };
+}
