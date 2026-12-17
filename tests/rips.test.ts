@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import { DistanceMatrix, bars, bettiAt, ripsPersistence, type PersistencePair } from "../src/index.js";
+import { rng } from "./helpers.js";
+
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+const finiteOf = (pairs: PersistencePair[], dim: number) => bars(pairs, dim).filter((b) => Number.isFinite(b.death));
+
+/** Betti numbers of Rips(eps) from boundary ranks over Z/2: an independent, brute-force oracle. */
+function bruteBetti(dm: DistanceMatrix, eps: number): number[] {
+  const n = dm.size;
+  const simplices: number[][][] = [[], [], [], []];
+  const inside = (s: number[]) => s.every((a, x) => s.every((b, y) => y <= x || dm.get(a, b) <= eps));
+  const grow = (s: number[]) => {
+    simplices[s.length - 1].push(s);
+    if (s.length === 4) return;
+    for (let v = s[s.length - 1] + 1; v < n; v++) if (inside([...s, v])) grow([...s, v]);
+  };
+  for (let v = 0; v < n; v++) grow([v]);
+  const index = simplices.map((level) => new Map(level.map((s, i) => [s.join(","), i])));
+  const rank = (k: number) => {
+    // rank of the boundary map from k-simplices to (k-1)-simplices, by elimination over GF(2)
+    const rows = simplices[k].map((s) => {
+      const v = new Uint8Array(simplices[k - 1].length);
+      for (let drop = 0; drop < s.length; drop++) v[index[k - 1].get(s.filter((_, i) => i !== drop).join(","))!] ^= 1;
+      return v;
+    });
+    let r = 0;
+    for (let col = 0; col < (simplices[k - 1].length); col++) {
+      const pivot = rows.findIndex((row, i) => i >= r && row[col]);
+      if (pivot < 0) continue;
+      [rows[r], rows[pivot]] = [rows[pivot], rows[r]];
+      for (let i = 0; i < rows.length; i++) if (i !== r && rows[i][col]) for (let c = 0; c < rows[i].length; c++) rows[i][c] ^= rows[r][c];
+      r++;
+    }
+    return r;
+  };
+  const r = [0, rank(1), rank(2), rank(3)];
+  return [0, 1, 2].map((k) => simplices[k].length - r[k] - r[k + 1]);
+}
+
+describe("ripsPersistence: exact diagrams", () => {
+  it("unit square: three merges at 1, one loop [1, sqrt 2)", () => {
+    const { pairs } = ripsPersistence([[0, 0], [1, 0], [1, 1], [0, 1]], { maxDim: 2 });
+    expect(finiteOf(pairs, 0).map((b) => b.death)).toEqual([1, 1, 1]);
+    expect(bars(pairs, 0).filter((b) => b.death === Infinity)).toHaveLength(1);
+    const h1 = bars(pairs, 1);
+    expect(h1).toHaveLength(1);
+    expect(close(h1[0].birth, 1) && close(h1[0].death, Math.SQRT2)).toBe(true);
+    expect(bars(pairs, 2)).toHaveLength(0);
+  });
+
+  it("regular hexagon: a loop [1, sqrt 3) that becomes a void [sqrt 3, 2) (the octahedron)", () => {
+    const hex = Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)]);
+    const { pairs } = ripsPersistence(hex, { maxDim: 2 });
+    const [h1] = bars(pairs, 1), [h2] = bars(pairs, 2);
+    expect(bars(pairs, 1)).toHaveLength(1);
+    expect(close(h1.birth, 1) && close(h1.death, Math.sqrt(3))).toBe(true);
+    expect(bars(pairs, 2)).toHaveLength(1);
+    expect(close(h2.birth, Math.sqrt(3)) && close(h2.death, 2)).toBe(true);
+  });
+
+  it("a noisy circle has one dominant loop", () => {
+    const r = rng(7);
+    const pts = Array.from({ length: 60 }, (_, k) => {
+      const a = (2 * Math.PI * k) / 60;
+      return [Math.cos(a) + 0.05 * (r() - 0.5), Math.sin(a) + 0.05 * (r() - 0.5)];
+    });
+    const h1 = finiteOf(ripsPersistence(pts).pairs, 1).map((b) => b.death - b.birth).sort((a, b) => b - a);
+    expect(h1[0]).toBeGreaterThan(1.4);
+    expect(h1[1] ?? 0).toBeLessThan(0.1);
+  });
+
+  it("figure eight: two loops", () => {
+    const pts: number[][] = [];
+    for (let k = 0; k < 40; k++) {
+      const a = (2 * Math.PI * k) / 40;
+      pts.push([Math.cos(a) - 1, Math.sin(a)], [Math.cos(a + Math.PI / 40) + 1.05, Math.sin(a + Math.PI / 40)]);
+    }
+    const strong = finiteOf(ripsPersistence(pts).pairs, 1).filter((b) => b.death - b.birth > 0.5);
+    expect(strong).toHaveLength(2);
+  });
+
+  it("duplicate points give zero-length bars only when asked", () => {
+    const pts = [[0, 0], [0, 0], [3, 0]];
+    expect(finiteOf(ripsPersistence(pts, { maxDim: 0 }).pairs, 0).map((b) => b.death)).toEqual([3]);
+    expect(finiteOf(ripsPersistence(pts, { maxDim: 0, keepZeroPersistence: true }).pairs, 0).map((b) => b.death)).toEqual([0, 3]);
+  });
+
+  it("handles 0, 1 and 2 points", () => {
+    expect(ripsPersistence([]).pairs).toEqual([]);
+    expect(ripsPersistence([[1, 2]]).pairs).toEqual([{ dim: 0, birth: 0, death: Infinity }]);
+    expect(ripsPersistence([[0], [2]]).pairs).toEqual([{ dim: 0, birth: 0, death: 2 }, { dim: 0, birth: 0, death: Infinity }]);
+  });
+
+  it("rejects bad input instead of guessing", () => {
+    expect(() => ripsPersistence([[0, 0], [1]])).toThrow(/coordinates/);
+    expect(() => ripsPersistence([[0, NaN]])).toThrow(/non-finite/);
+    expect(() => ripsPersistence([[0], [1]], { maxDim: 3 })).toThrow(/maxDim/);
+    expect(() => DistanceMatrix.fromSquare([[0, 1], [2, 0]])).toThrow(/symmetric/);
+    expect(() => DistanceMatrix.fromSquare([[1, 1], [1, 0]])).toThrow(/diagonal/);
+    const many = Array.from({ length: 40 }, (_, i) => [i % 2, 0.001 * i]);
+    expect(() => ripsPersistence(many, { maxDim: 2, maxSimplices: 100 })).toThrow(/maxSimplices/);
+  });
+});
+
+describe("ripsPersistence: agrees with brute-force homology", () => {
+  const check = (dm: DistanceMatrix) => {
+    const { pairs } = ripsPersistence(dm, { maxDim: 2, threshold: dm.diameter() });
+    const scales = [...new Set(Array.from({ length: (dm.size * (dm.size - 1)) / 2 }, (_, k) => k).map((k) => {
+      let i = 0, rem = k;
+      while (rem >= dm.size - 1 - i) { rem -= dm.size - 1 - i; i++; }
+      return dm.get(i, i + 1 + rem);
+    }))].sort((a, b) => a - b);
+    const probes = [0, ...scales.map((s, i) => (i + 1 < scales.length ? (s + scales[i + 1]) / 2 : s + 1))];
+    for (const eps of probes) {
+      expect([0, 1, 2].map((d) => bettiAt(pairs, d, eps)), `eps ${eps}`).toEqual(bruteBetti(dm, eps));
+    }
+  };
+
+  it("random point clouds in 2-D and 3-D", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = rng(seed);
+      const dims = seed % 2 ? 2 : 3;
+      check(DistanceMatrix.fromPoints(Array.from({ length: 8 }, () => Array.from({ length: dims }, r))));
+    }
+  });
+
+  it("random non-Euclidean metrics (any symmetric distances)", () => {
+    for (let seed = 100; seed < 110; seed++) {
+      const r = rng(seed);
+      check(DistanceMatrix.fromFunction(8, () => 0.1 + r()));
+    }
+  });
+});
+
+describe("ripsPersistence: theorems as properties", () => {
+  it("the enclosing-radius cutoff loses nothing: same H1 as the full filtration", () => {
+    for (let seed = 20; seed < 30; seed++) {
+      const r = rng(seed);
+      const dm = DistanceMatrix.fromPoints(Array.from({ length: 30 }, () => [r(), r()]));
+      const fast = ripsPersistence(dm, { maxDim: 1 });
+      const full = ripsPersistence(dm, { maxDim: 1, threshold: dm.diameter() });
+      expect(fast.threshold).toBeLessThanOrEqual(full.threshold);
+      expect(bars(fast.pairs, 1)).toEqual(bars(full.pairs, 1));
+      expect(fast.stats.edges).toBeLessThanOrEqual(full.stats.edges);
+    }
+  });
+
+  it("a below-cutoff threshold reports the loops still open as essential", () => {
+    const sq = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    expect(bars(ripsPersistence(sq, { threshold: 1.2 }).pairs, 1)).toEqual([{ birth: 1, death: Infinity }]);
+  });
+
+  it("300 random points, H1, in well under a few seconds", () => {
+    const r = rng(42);
+    const t0 = performance.now();
+    const res = ripsPersistence(Array.from({ length: 300 }, () => [r(), r()]));
+    expect(res.pairs.length).toBeGreaterThan(300);
+    expect(performance.now() - t0).toBeLessThan(10_000);
+  });
+});

@@ -1,0 +1,15 @@
+export {
+  DistanceMatrix, chebyshev, circularDistance, euclidean, manhattan, phaseDistances, similarityToDistance, type Metric,
+} from "./distance.js";
+export { ripsPersistence, type PersistencePair, type RipsOptions, type RipsResult } from "./rips.js";
+export {
+  bars, bettiAt, bettiCurve, landscape, lifetime, linspace, mostPersistent, persistentEntropy, significant,
+  totalPersistence, type Bar,
+} from "./diagram.js";
+export { bottleneck, wasserstein } from "./matching.js";
+export {
+  delayEmbedding, detectRegimeChanges, periodicity, topologicalChanges, topologicalDrift,
+  type ChangeOptions, type ChangeResult,
+  type DriftOptions, type DriftResult, type PeriodicityOptions, type PeriodicityResult, type RegimeOptions, type RegimeResult,
+} from "./timeseries.js";
+export { componentsAt, naturalClusters, type NaturalClusters } from "./clusters.js";

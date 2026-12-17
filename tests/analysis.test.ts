@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import {
+  DistanceMatrix, bars, bettiCurve, bottleneck, componentsAt, delayEmbedding, detectRegimeChanges, landscape, linspace,
+  naturalClusters, periodicity, persistentEntropy, phaseDistances, ripsPersistence, significant, similarityToDistance,
+  topologicalDrift, totalPersistence, wasserstein, type Bar,
+} from "../src/index.js";
+import { rng } from "./helpers.js";
+
+const randomDiagram = (r: () => number, n: number): Bar[] =>
+  Array.from({ length: n }, () => { const b = r(); return { birth: b, death: b + r() }; });
+
+describe("diagram distances", () => {
+  it("known values", () => {
+    expect(bottleneck([{ birth: 0, death: 2 }], [])).toBe(1);
+    expect(wasserstein([{ birth: 0, death: 2 }], [], 2)).toBeCloseTo(1);
+    expect(bottleneck([{ birth: 0, death: 2 }], [{ birth: 0, death: 2.5 }])).toBeCloseTo(0.5);
+    expect(wasserstein([{ birth: 0, death: 2 }], [{ birth: 0, death: 2.5 }], 1)).toBeCloseTo(0.5);
+    // two far bars: each goes to the diagonal rather than to the other
+    expect(bottleneck([{ birth: 0, death: 1 }], [{ birth: 10, death: 11 }])).toBeCloseTo(0.5);
+    expect(wasserstein([{ birth: 0, death: 1 }], [{ birth: 10, death: 11 }], 1)).toBeCloseTo(1);
+  });
+
+  it("essential bars: matched by birth, Infinity when counts differ", () => {
+    expect(bottleneck([{ birth: 0, death: Infinity }], [{ birth: 0.3, death: Infinity }])).toBeCloseTo(0.3);
+    expect(wasserstein([{ birth: 0, death: Infinity }], [], 2)).toBe(Infinity);
+  });
+
+  it("metric axioms and W_p >= bottleneck on random diagrams", () => {
+    const r = rng(3);
+    for (let t = 0; t < 25; t++) {
+      const a = randomDiagram(r, 1 + Math.floor(r() * 6)), b = randomDiagram(r, Math.floor(r() * 6)), c = randomDiagram(r, Math.floor(r() * 6));
+      for (const d of [(x: Bar[], y: Bar[]) => bottleneck(x, y), (x: Bar[], y: Bar[]) => wasserstein(x, y, 1), (x: Bar[], y: Bar[]) => wasserstein(x, y, 2)]) {
+        expect(d(a, a)).toBeCloseTo(0, 9);
+        expect(d(a, b)).toBeCloseTo(d(b, a), 9);
+        expect(d(a, c)).toBeLessThanOrEqual(d(a, b) + d(b, c) + 1e-9);
+      }
+      expect(wasserstein(a, b, 2)).toBeGreaterThanOrEqual(bottleneck(a, b) - 1e-9);
+    }
+  });
+
+  it("stability: moving every point by <= delta moves the diagram by <= 2 delta", () => {
+    const r = rng(11);
+    for (let t = 0; t < 8; t++) {
+      const pts = Array.from({ length: 25 }, () => [r(), r()]);
+      const delta = 0.02;
+      const moved = pts.map(([x, y]) => { const a = 2 * Math.PI * r(), s = delta * r(); return [x + s * Math.cos(a), y + s * Math.sin(a)]; });
+      const A = ripsPersistence(pts, { threshold: 2 }).pairs, B = ripsPersistence(moved, { threshold: 2 }).pairs;
+      for (const dim of [0, 1]) expect(bottleneck(bars(A, dim), bars(B, dim))).toBeLessThanOrEqual(2 * delta + 1e-12);
+    }
+  });
+});
+
+describe("summaries", () => {
+  const items: Bar[] = [{ birth: 0, death: 4 }, { birth: 1, death: 2 }, { birth: 0, death: Infinity }];
+
+  it("betti curve, total persistence, entropy", () => {
+    const pairs = items.map((b) => ({ dim: 1, ...b }));
+    expect(bettiCurve(pairs, 1, [0, 1.5, 3, 5])).toEqual([2, 3, 2, 1]);
+    expect(totalPersistence(items)).toBe(5);
+    const e = persistentEntropy(items);
+    expect(e.count).toBe(2);
+    expect(e.entropy).toBeCloseTo(-(0.8 * Math.log2(0.8) + 0.2 * Math.log2(0.2)));
+    expect(persistentEntropy([{ birth: 0, death: 1 }, { birth: 0, death: 1 }]).normalized).toBeCloseTo(1);
+  });
+
+  it("landscape levels are ordered tents", () => {
+    const [l1, l2] = landscape(items, 2, linspace(0, 4, 9));
+    expect(l1[4]).toBeCloseTo(2); // t = 2: tent of [0, 4]
+    expect(l2[3]).toBeCloseTo(0.5); // t = 1.5: tent of [1, 2]
+    l1.forEach((v, i) => expect(v).toBeGreaterThanOrEqual(l2[i]));
+  });
+
+  it("significant picks out the stand-out bars", () => {
+    const noise = Array.from({ length: 20 }, (_, i) => ({ birth: i, death: i + 0.1 }));
+    expect(significant([...noise, { birth: 0, death: 5 }])).toEqual([{ birth: 0, death: 5 }]);
+  });
+});
+
+describe("time series", () => {
+  it("delay embedding shape", () => {
+    expect(delayEmbedding([0, 1, 2, 3, 4, 5], 3, 2)).toEqual([[0, 2, 4], [1, 3, 5]]);
+    expect(() => delayEmbedding([1, 2], 3)).toThrow(/too short/);
+  });
+
+  it("periodicity: high for any periodic waveform, low for noise", () => {
+    const r = rng(5);
+    const sine = Array.from({ length: 400 }, (_, t) => 3 + 10 * Math.sin((2 * Math.PI * t) / 25));
+    const saw = Array.from({ length: 400 }, (_, t) => (t % 25) / 25);
+    const noise = Array.from({ length: 400 }, () => r());
+    const s = periodicity(sine, { period: 25 }).score, w = periodicity(saw, { period: 25 }).score, n = periodicity(noise, { period: 25 }).score;
+    expect(s).toBeGreaterThan(0.8);
+    // a sawtooth's jump makes a lopsided loop: weaker than a sine, still well clear of noise
+    expect(w).toBeGreaterThan(2 * n);
+    expect(n).toBeLessThan(0.25);
+  });
+
+  const opts = { window: 60, step: 15, dim: 3, tau: 5 };
+  const sine = (t: number, period = 20) => Math.sin((2 * Math.PI * t) / period);
+
+  it("finds each regime switch within one window, for several seeds", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = rng(seed);
+      const cases = [
+        [...Array.from({ length: 300 }, (_, t) => sine(t)), ...Array.from({ length: 300 }, () => 2 * (r() - 0.5))],
+        [...Array.from({ length: 300 }, () => 2 * (r() - 0.5)), ...Array.from({ length: 300 }, (_, t) => sine(t))],
+        [...Array.from({ length: 300 }, (_, t) => sine(t)), ...Array.from({ length: 300 }, (_, t) => 0.3 * sine(t, 7) + 0.02 * (r() - 0.5))],
+      ];
+      for (const series of cases) {
+        const { changeAt } = detectRegimeChanges(series, opts);
+        expect(changeAt, `seed ${seed}`).toHaveLength(1);
+        expect(Math.abs(changeAt[0] - 300), `seed ${seed}`).toBeLessThanOrEqual(opts.window);
+      }
+    }
+  });
+
+  it("raises no false alarm on a steady signal", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = rng(seed);
+      expect(detectRegimeChanges(Array.from({ length: 600 }, () => 2 * (r() - 0.5)), opts).changeAt, `noise ${seed}`).toEqual([]);
+      expect(detectRegimeChanges(Array.from({ length: 600 }, (_, t) => sine(t) + 0.05 * (r() - 0.5)), opts).changeAt, `sine ${seed}`).toEqual([]);
+    }
+  });
+
+  it("topologicalDrift flags a jump in a steady sequence", () => {
+    const calm = Array.from({ length: 8 }, (_, i) => [{ birth: 0, death: 1 + 0.01 * i }]);
+    const { changes } = topologicalDrift([...calm, [{ birth: 0, death: 6 }], ...calm]);
+    expect(changes).toContain(8);
+  });
+});
+
+describe("clusters", () => {
+  const blobs = (r: () => number) => [[0, 0], [5, 0], [0, 5]].flatMap(([cx, cy]) =>
+    Array.from({ length: 15 }, () => [cx + 0.3 * r(), cy + 0.3 * r()]));
+
+  it("naturalClusters finds the three blobs without being told how many", () => {
+    const pts = blobs(rng(2));
+    const res = naturalClusters(pts);
+    expect(res.count).toBe(3);
+    expect(new Set(res.labels.slice(0, 15)).size).toBe(1);
+    expect(res.labels[0]).not.toBe(res.labels[15]);
+    expect(componentsAt(pts, 100).every((l) => l === 0)).toBe(true);
+  });
+
+  it("phase distances wrap around the circle", () => {
+    const dm = phaseDistances([0.1, 2 * Math.PI - 0.1, Math.PI]);
+    expect(dm.get(0, 1)).toBeCloseTo(0.2);
+    expect(dm.get(0, 2)).toBeCloseTo(Math.PI - 0.1);
+    expect(naturalClusters(phaseDistances([0, 0.05, 0.1, 3, 3.05, 3.1])).count).toBe(2);
+  });
+
+  it("similarityToDistance maps correlation to chord distance", () => {
+    const dm = similarityToDistance([[1, 1, -1], [1, 1, -1], [-1, -1, 1]]);
+    expect(dm.get(0, 1)).toBe(0);
+    expect(dm.get(0, 2)).toBeCloseTo(2);
+    expect(() => similarityToDistance([[1, 2], [2, 1]])).toThrow(/outside/);
+  });
+
+  it("DistanceMatrix round-trips a square matrix", () => {
+    const sq = [[0, 1, 2], [1, 0, 3], [2, 3, 0]];
+    expect(DistanceMatrix.fromSquare(sq).toSquare()).toEqual(sq);
+    expect(DistanceMatrix.fromSquare(sq).enclosingRadius()).toBe(2);
+  });
+});
