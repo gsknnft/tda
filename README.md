@@ -165,6 +165,7 @@ detectRegimeChanges(signal, { window: 60, step: 15, dim: 3, tau: 5 }).changeAt; 
 
 - **`periodicity`** follows Perea & Harer (SW1PerS). Each window is centred and scaled to unit length. A periodic signal then traces a circle, and the score is its loop's lifetime over the maximum possible, √3.
 - **`detectRegimeChanges`** computes a persistence diagram per sliding window. At every split it compares the windows across the split with the windows within each side (a two-sample energy statistic), scaled by how much structure there is.
+- **`topologicalChanges`** accepts diagrams directly. It excludes essential bars from both comparison and normalization because their distance to the empty diagram is infinite. This lets you pass raw H0 diagrams. Changes confined to essential bars are invisible to this score. Only diagrams less than `2 * side` indices apart are compared, using O(L × side) cached distances for L diagrams.
   - Measured over 30 seeds: steady noise peaked at 0.50 and a steady noisy sine at 0.02, while real switches scored 0.83–1.4. The default threshold is 0.7.
   - A non-stationary signal such as a random walk does change shape, and it can trigger.
 

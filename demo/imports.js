@@ -88,7 +88,7 @@ function embeddings(text) {
   const dims = vectors[0]?.length;
   vectors.forEach((v, i) => {
     if (!Array.isArray(v) || !dims || dims > 4096 || v.length !== dims ||
-        v.some(x => !Number.isFinite(x) || Math.abs(x) > 1e100) || !v.some(x => Math.abs(x) >= 1e-100))
+        v.some(x => !Number.isFinite(x)) || !v.some(x => x !== 0))
       throw Error("Check vector " + (i + 1) + ". Use nonzero vectors of equal length with 1–4096 numeric components.");
   });
   return { points: vectors, labels: labels ?? vectors.map((_, i) => "#" + (i + 1)),

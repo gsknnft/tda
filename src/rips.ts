@@ -32,13 +32,14 @@ export interface RipsResult {
 }
 
 /** C(n, k) for k <= 4 (all the combinatorial number system needs up to tetrahedra). */
-function binom(n: number, k: number): number {
+export function binom(n: number, k: number): number {
   if (n < k) return 0;
   switch (k) {
     case 1: return n;
     case 2: return (n * (n - 1)) / 2;
     case 3: return (n * (n - 1) * (n - 2)) / 6;
-    default: return (n * (n - 1) * (n - 2) * (n - 3)) / 24;
+    // C(n,3) * (n-3) stays below 2^53 through the 15,000-vertex limit.
+    default: return (((n * (n - 1) * (n - 2)) / 6) * (n - 3)) / 4;
   }
 }
 

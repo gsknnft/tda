@@ -22,10 +22,36 @@ export const chebyshev: Metric = (a, b) => {
   return s;
 };
 
+function checkPeriod(period: number) {
+  if (!Number.isFinite(period) || period <= 0) throw new Error("period must be finite and positive");
+}
+
 /** Distance between two angles on a circle of the given period (default 2π), in [0, period/2]. */
 export function circularDistance(a: number, b: number, period = 2 * Math.PI): number {
+  checkPeriod(period);
   const d = Math.abs(a - b) % period;
   return Math.min(d, period - d);
+}
+
+function validateSquare(rows: ArrayLike<ArrayLike<number>>, tolerance: number, diagonal: 0 | 1) {
+  if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error("tolerance must be finite and non-negative");
+  const n = rows.length;
+  for (let i = 0; i < n; i++) {
+    if (rows[i]?.length !== n) throw new Error(`row ${i} has ${rows[i]?.length} entries, expected ${n}`);
+    const value = rows[i][i];
+    if (!Number.isFinite(value) || Math.abs(value - diagonal) > tolerance)
+      throw new Error(`diagonal entry ${i} is ${value}, expected ${diagonal}`);
+  }
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const a = rows[i][j], b = rows[j][i];
+      if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error(`non-finite matrix entry at (${i}, ${j}) or its transpose`);
+      if (diagonal === 0 && (a < 0 || b < 0)) throw new Error("distances must be non-negative");
+      if (diagonal === 1 && Math.max(Math.abs(a), Math.abs(b)) > 1 + tolerance)
+        throw new Error(`similarity at (${i}, ${j}) or its transpose is outside [-1, 1]`);
+      if (Math.abs(a - b) > tolerance) throw new Error(`matrix is not symmetric at (${i}, ${j})`);
+    }
+  }
 }
 
 /**
@@ -77,15 +103,8 @@ export class DistanceMatrix {
 
   /** From a full square matrix. Asymmetry beyond `tolerance` or a non-zero diagonal is an error. */
   static fromSquare(rows: ArrayLike<ArrayLike<number>>, tolerance = 1e-9): DistanceMatrix {
-    const n = rows.length;
-    for (let i = 0; i < n; i++) {
-      if (rows[i].length !== n) throw new Error(`row ${i} has ${rows[i].length} entries, expected ${n}`);
-      if (Math.abs(rows[i][i]) > tolerance) throw new Error(`diagonal entry ${i} is ${rows[i][i]}, expected 0`);
-      for (let j = i + 1; j < n; j++) {
-        if (Math.abs(rows[i][j] - rows[j][i]) > tolerance) throw new Error(`matrix is not symmetric at (${i}, ${j})`);
-      }
-    }
-    return DistanceMatrix.fromFunction(n, (i, j) => rows[i][j]);
+    validateSquare(rows, tolerance, 0);
+    return DistanceMatrix.fromFunction(rows.length, (i, j) => rows[i][j]);
   }
 
   get(i: number, j: number): number {
@@ -133,6 +152,7 @@ export class DistanceMatrix {
 
 /** Arc distances between phases (radians): coupled oscillators that are in phase sit close. */
 export function phaseDistances(phases: ArrayLike<number>, period = 2 * Math.PI): DistanceMatrix {
+  checkPeriod(period);
   for (let i = 0; i < phases.length; i++) if (!Number.isFinite(phases[i])) throw new Error(`phase ${i} is not finite`);
   return DistanceMatrix.fromFunction(phases.length, (i, j) => circularDistance(phases[i], phases[j], period));
 }
@@ -142,13 +162,9 @@ export function phaseDistances(phases: ArrayLike<number>, period = 2 * Math.PI):
  * distance between unit vectors whose dot product is s. Values outside [-1, 1] are an error.
  */
 export function similarityToDistance(rows: ArrayLike<ArrayLike<number>>, tolerance = 1e-9): DistanceMatrix {
-  const n = rows.length;
-  return DistanceMatrix.fromFunction(n, (i, j) => {
-    const s = rows[i][j];
-    if (!(s >= -1 - tolerance && s <= 1 + tolerance)) throw new Error(`similarity(${i}, ${j}) = ${s} is outside [-1, 1]`);
-    if (Math.abs(s - rows[j][i]) > tolerance) throw new Error(`similarity matrix is not symmetric at (${i}, ${j})`);
-    return Math.sqrt(Math.max(0, 2 * (1 - Math.min(1, s))));
-  });
+  validateSquare(rows, tolerance, 1);
+  return DistanceMatrix.fromFunction(rows.length, (i, j) =>
+    Math.sqrt(2 * (1 - Math.max(-1, Math.min(1, rows[i][j])))));
 }
 
 /**
@@ -166,21 +182,28 @@ export function embeddingDistances(vectors: ArrayLike<ArrayLike<number>>): Dista
   for (let i = 0; i < n; i++) {
     const v = vectors[i];
     if (v.length !== dim) throw new Error(`embedding ${i} has ${v.length} dimensions, expected ${dim}`);
-    let norm = 0;
+    let max = 0;
     for (let k = 0; k < dim; k++) {
       const x = v[k];
       if (!Number.isFinite(x)) throw new Error(`embedding ${i} has a non-finite value`);
+      max = Math.max(max, Math.abs(x));
+    }
+    if (max === 0) throw new Error(`embedding ${i} is the zero vector`);
+    let norm = 0;
+    for (let k = 0; k < dim; k++) {
+      const x = v[k] / max;
+      unit[i * dim + k] = x;
       norm += x * x;
     }
-    if (norm === 0) throw new Error(`embedding ${i} is the zero vector`);
     const scale = 1 / Math.sqrt(norm);
-    for (let k = 0; k < dim; k++) unit[i * dim + k] = v[k] * scale;
+    for (let k = 0; k < dim; k++) unit[i * dim + k] *= scale;
   }
   return DistanceMatrix.fromFunction(n, (i, j) => {
-    let dot = 0;
+    // Direct chord length avoids cancellation for nearly identical directions.
+    let squared = 0;
     const a = i * dim;
     const b = j * dim;
-    for (let k = 0; k < dim; k++) dot += unit[a + k] * unit[b + k];
-    return Math.sqrt(Math.max(0, 2 * (1 - Math.min(1, dot))));
+    for (let k = 0; k < dim; k++) squared += (unit[a + k] - unit[b + k]) ** 2;
+    return Math.min(2, Math.sqrt(squared));
   });
 }

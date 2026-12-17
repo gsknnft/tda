@@ -76,5 +76,5 @@ export function naturalClusters(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   const h0 = bars(ripsPersistence(dm, { maxDim: 0, keepZeroPersistence: true }).pairs, 0);
   const { scale } = persistenceGap(h0, factor);
   const labels = componentsAt(dm, scale);
-  return { count: Math.max(...labels) + 1, scale, labels };
+  return { count: labels.reduce((count, label) => Math.max(count, label + 1), 0), scale, labels };
 }

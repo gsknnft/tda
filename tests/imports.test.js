@@ -44,6 +44,11 @@ it("checks the byte limit before decoding", async () => {
   await expect(readData({ size: 8 * 1024 * 1024 + 1 }, 1)).rejects.toThrow(/8 MiB/);
 });
 
+it("accepts finite nonzero embeddings at extreme scales", async () => {
+  const vectors = [[Number.MIN_VALUE, 0], [Number.MAX_VALUE, 0]];
+  expect((await readData(file(JSON.stringify(vectors)), 4)).points).toEqual(vectors);
+});
+
 const built = new URL("../dist/worker.js", import.meta.url);
 it.skipIf(!existsSync(built))("analyzes imported arrays through the packaged worker protocol", async () => {
   const client = wrapWorker(new Worker(built));

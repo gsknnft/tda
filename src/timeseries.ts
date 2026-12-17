@@ -145,6 +145,8 @@ export interface ChangeResult {
 /**
  * Change points in a sequence of diagrams, by a two-sample energy statistic. For a split at
  * i, with `side` diagrams before and after:
+ * Essential bars are excluded from both comparisons and normalization because
+ * their distance to the empty diagram is infinite.
  *
  *   score = (between - within) / size
  *
@@ -159,24 +161,32 @@ export function topologicalChanges(diagrams: readonly (readonly Bar[])[], option
   checkInt("side", side, 1);
   const threshold = options.threshold ?? 0.7;
   const p = options.p ?? 2;
+  if (!(p >= 1)) throw new Error("p must be >= 1");
   const L = diagrams.length;
-  const D = Array.from({ length: L }, () => new Float64Array(L));
-  for (let a = 0; a < L; a++) {
-    for (let b = a + 1; b < L; b++) {
-      D[a][b] = D[b][a] = p === Infinity ? bottleneck(diagrams[a], diagrams[b]) : wasserstein(diagrams[a], diagrams[b], p);
-    }
-  }
+  const scores = new Array<number>(L).fill(NaN);
+  const finite = diagrams.map(d => d.filter(bar => {
+    if (!Number.isFinite(bar.birth) || !(Number.isFinite(bar.death) || bar.death === Infinity) || bar.death < bar.birth)
+      throw new Error(`invalid bar [${bar.birth}, ${bar.death})`);
+    return bar.death !== Infinity;
+  }));
+  if (L < 2 * side) return { scores, changes: [] };
+  const distance = (a: readonly Bar[], b: readonly Bar[]) => p === Infinity ? bottleneck(a, b) : wasserstein(a, b, p);
+  // Only pairs sharing a 2*side window are read. Row a stores offsets b-a-1.
+  const band = finite.map((d, a) => {
+    const row = new Float64Array(Math.min(2 * side - 1, L - a - 1));
+    for (let k = 0; k < row.length; k++) row[k] = distance(d, finite[a + k + 1]);
+    return row;
+  });
   const meanWithin = (from: number, to: number) => {
     let s = 0, c = 0;
-    for (let a = from; a < to; a++) for (let b = a + 1; b < to; b++) { s += D[a][b]; c++; }
+    for (let a = from; a < to; a++) for (let b = a + 1; b < to; b++) { s += band[a][b - a - 1]; c++; }
     return c ? s / c : 0;
   };
   // How much structure each diagram holds: its distance to the empty diagram.
-  const size = diagrams.map((d) => (p === Infinity ? bottleneck(d, []) : wasserstein(d, [], p)));
-  const scores = new Array<number>(L).fill(NaN);
+  const size = finite.map(d => distance(d, []));
   for (let i = side; i + side <= L; i++) {
     let between = 0, scale = 0;
-    for (let a = i - side; a < i; a++) for (let b = i; b < i + side; b++) between += D[a][b];
+    for (let a = i - side; a < i; a++) for (let b = i; b < i + side; b++) between += band[a][b - a - 1];
     between /= side * side;
     for (let a = i - side; a < i + side; a++) scale += size[a];
     scale /= 2 * side;
