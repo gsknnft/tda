@@ -3,6 +3,7 @@
 Topological data analysis for TypeScript and JavaScript. Zero dependencies.
 
 - **Exact Vietoris–Rips persistent homology** in dimensions 0, 1 and 2 (components, loops, voids), over Z/2, for point clouds or any distance matrix. It uses the Ripser algorithm: cohomology, implicit cofaces, apparent pairs and clearing.
+- **Exact cubical persistent homology of images and heightmaps** (basins and enclosed holes), near-linear time, with the pixel where every bar is born and dies.
 - **Diagram distances:** bottleneck and p-Wasserstein.
 - **Diagram summaries:** Betti curves, persistent entropy, persistence landscapes, total persistence.
 - **Time series:** delay embedding, a periodicity score and regime-change detection.
@@ -39,6 +40,42 @@ similarityToDistance(correlations);           // correlation in [-1, 1] to chord
 ```
 
 `threshold` defaults to the enclosing radius. Past that scale the complex is a cone, so the result is still exact, and it often saves a lot of work. A smaller threshold reports any loop still open as essential (`death: Infinity`).
+
+## Images and heightmaps
+
+```ts
+import { cubicalPersistence, bars } from "@gsknnft/tda";
+
+const ring = [
+  [9, 9, 9, 9, 9],
+  [9, 0, 0, 0, 9],
+  [9, 0, 9, 0, 9],
+  [9, 0, 0, 0, 9],
+  [9, 9, 9, 9, 9],
+];
+cubicalPersistence(ring).pairs;
+// [{ dim: 0, birth: 0, death: Infinity, birthAt: 6, deathAt: -1 },
+//  { dim: 1, birth: 0, death: 9, birthAt: 18, deathAt: 12 }]   the hole, filled at pixel 12
+
+cubicalPersistence({ width, height, data: float32Pixels }, { connectivity: 8 });
+```
+
+This is the sublevel filtration: the pixels with value ≤ t, as t rises.
+- **H0 bars are basins.** Each is born at a local minimum (`birthAt`) and dies at the saddle where it spills into an older basin (`deathAt`). Lifetime is the basin's depth.
+- **H1 bars are enclosed holes.** Each is born when a ring closes and dies when the highest pixel inside fills it.
+- **For peaks and ridges, pass the negated values.**
+
+`connectivity: 4` (the default) treats pixels as grid points, so diagonal neighbours don't touch. `8` treats them as closed squares that touch at corners.
+
+It runs one sort, a radix sort on the float bits, then union-find. H1 comes by duality, from the complement merged in falling order. Measured on a single thread on a laptop:
+
+| Image | Time |
+|---|---|
+| 1024 × 1024 heightmap | 0.3 s |
+| 1024 × 1024 white noise, the worst case | 0.6–0.9 s |
+| 2048 × 2048 | 3–5 s |
+
+Correctness is checked against a brute-force oracle. It builds both cubical complexes explicitly and compares the rank of H_k(X_s) → H_k(X_t), for every pair of levels s ≤ t, on 576 random images with heavy ties, signed values and -0. That pins down the whole diagram, not just the Betti numbers.
 
 ## Comparing and summarising diagrams
 
@@ -116,7 +153,7 @@ Memory is O(n²) for the distance matrix.
 ## Limits
 
 - Homology is computed up to dimension 2, with coefficients in Z/2.
-- Only Vietoris–Rips filtrations are supported. There are no alpha, Čech or cubical complexes yet.
+- Filtrations: Vietoris–Rips for point clouds and metrics, and cubical for 2-D grids. There are no alpha, Čech or 3-D cubical (volume) complexes yet.
 - The bottleneck matcher is O(n³ log n) in the number of bars. That's fine for hundreds of bars, not for hundreds of thousands.
 
 ## License
