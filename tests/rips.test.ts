@@ -39,6 +39,25 @@ function bruteBetti(dm: DistanceMatrix, eps: number): number[] {
 }
 
 describe("ripsPersistence: exact diagrams", () => {
+  it("streams tied octahedron faces with the same essential and finite void", () => {
+    const points = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]];
+    for (const cloud of [points, [...points.slice(2), ...points.slice(0, 2), points[0]]]) {
+      for (const threshold of [Math.SQRT2, 2]) {
+        const { pairs } = ripsPersistence(cloud, { maxDim: 2, threshold });
+        expect(bars(pairs, 2)).toEqual([{ birth: Math.SQRT2, death: threshold === 2 ? 2 : Infinity }]);
+      }
+    }
+  });
+
+  it("counts all tied triangles against the budget even when cleared or apparent", () => {
+    const points = Array.from({ length: 8 }, () => [0]);
+    const options = { maxDim: 2, keepZeroPersistence: true, maxSimplices: 56 };
+    const { pairs, stats } = ripsPersistence(points, options);
+    expect(stats.columns).toEqual([21, 35]);
+    expect(bars(pairs, 2)).toEqual(Array(35).fill({ birth: 0, death: 0 }));
+    expect(() => ripsPersistence(points, { ...options, maxSimplices: 55 })).toThrow(/triangles/);
+  });
+
   it("unit square: three merges at 1, one loop [1, sqrt 2)", () => {
     const { pairs } = ripsPersistence([[0, 0], [1, 0], [1, 1], [0, 1]], { maxDim: 2 });
     expect(finiteOf(pairs, 0).map((b) => b.death)).toEqual([1, 1, 1]);
@@ -129,6 +148,13 @@ describe("ripsPersistence: agrees with brute-force homology", () => {
     for (let seed = 100; seed < 110; seed++) {
       const r = rng(seed);
       check(DistanceMatrix.fromFunction(8, () => 0.1 + r()));
+    }
+  });
+
+  it("tied dissimilarities across diameter batches", () => {
+    for (let seed = 200; seed < 210; seed++) {
+      const r = rng(seed);
+      check(DistanceMatrix.fromFunction(8, () => 1 + Math.floor(3 * r())));
     }
   });
 });

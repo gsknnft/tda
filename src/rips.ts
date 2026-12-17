@@ -153,7 +153,7 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
     while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
     return x;
   };
-  let columns: Simplex[] = [];
+  const columns: Simplex[] = [];
   let components = n;
   for (const e of edges) {
     const a = find(e.verts[0]), b = find(e.verts[1]);
@@ -208,84 +208,141 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
     }
     return -1;
   };
-  const simplexWith = (s: Simplex, v: number, diam: number): Simplex => {
-    const verts = [...s.verts, v].sort((a, b) => b - a);
-    return { verts, key: keyOf(verts), diam };
-  };
-  const diamOf = (verts: number[]) => {
-    let d = 0;
-    for (let a = 0; a < verts.length; a++) for (let b = a + 1; b < verts.length; b++) d = Math.max(d, dist(verts[a], verts[b]));
-    return d;
-  };
-
-  for (let dim = 1; dim <= maxDim; dim++) {
-    // Reverse filtration order: latest simplex first.
-    columns.sort((a, b) => b.diam - a.diam || a.key - b.key);
-    const owner = new Map<number, Owner>();
-    let apparent = 0;
-
-    for (const s of columns) {
-      // Zero-apparent pair (s, t): t is s's earliest coface at s's own diameter, and s is t's
-      // latest facet. Such pairs are always persistence pairs and need no reduction at all.
-      const v = zeroCofaceVertex(s);
-      if (v >= 0) {
-        const tKey = cofaceKey(s, v);
-        if (!owner.has(tKey)) {
-          // s is t's latest facet unless another facet of the same diameter has a smaller index.
-          const tv = [...s.verts, v].sort((a, b) => b - a);
-          let latest = true;
-          for (let drop = 0; drop < tv.length && latest; drop++) {
-            if (tv[drop] === v) continue;
-            const f = tv.filter((_, i) => i !== drop);
-            if (diamOf(f) === s.diam && keyOf(f) < s.key) latest = false;
-          }
-          if (latest) {
-            owner.set(tKey, { simplex: s, extra: [] });
-            apparent++;
-            if (keepZero) add(dim, s.diam, s.diam);
-            continue;
-          }
-        }
+  // Reconstruct an apparent triangle only when its tetrahedron is needed
+  // during reduction. Unrank the combinatorial index, then remove the largest
+  // vertex preserving the diameter to get the latest facet.
+  const implicitOwner = (key: number, diam: number): Owner | undefined => {
+    const tetra: number[] = [];
+    let hi = n;
+    for (let k = 4; k > 0; k--) {
+      let lo = k - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (binom(mid, k) <= key) lo = mid;
+        else hi = mid;
       }
+      tetra.push(lo);
+      key -= binom(lo, k);
+      hi = lo;
+    }
+    for (const v of tetra) {
+      const verts = tetra.filter(u => u !== v);
+      const [a, b, c] = verts;
+      if (Math.max(dist(a, b), dist(a, c), dist(b, c)) !== diam) continue;
+      const simplex = { verts, key: keyOf(verts), diam };
+      return zeroCofaceVertex(simplex) === v ? { simplex, extra: [] } : undefined;
+    }
+    return undefined;
+  };
 
-      // Full reduction: add owners' columns until the pivot is new (or nothing is left).
-      heap.clear();
-      cofaces(s, (key, diam) => heap.push(key, diam));
-      const extra = new Map<number, Simplex>();
-      const toggle = (x: Simplex) => { if (extra.has(x.key)) extra.delete(x.key); else extra.set(x.key, x); };
-      for (;;) {
-        const piv = heap.pivot();
-        if (!piv) { add(dim, s.diam, Infinity); break; }
-        const o = owner.get(piv.key);
-        if (!o) {
-          owner.set(piv.key, { simplex: s, extra: [...extra.values()] });
-          add(dim, s.diam, piv.diam);
-          break;
-        }
-        for (const x of [o.simplex, ...o.extra]) {
-          cofaces(x, (key, diam) => heap.push(key, diam));
-          toggle(x);
-        }
+  const owner = new Map<number, Owner>();
+  const lookup = (dim: number, key: number, diam: number) => {
+    let found = owner.get(key);
+    if (!found && dim === 2) {
+      found = implicitOwner(key, diam);
+      if (found) owner.set(key, found);
+    }
+    return found;
+  };
+
+  const reduce = (s: Simplex, dim: number) => {
+    // Emergent pair: an unclaimed equal-diameter first coface is already
+    // the pivot, even if this column isn't its latest facet.
+    const v = zeroCofaceVertex(s);
+    if (v >= 0) {
+      const key = cofaceKey(s, v);
+      if (!lookup(dim, key, s.diam)) {
+        owner.set(key, { simplex: s, extra: [] });
+        add(dim, s.diam, s.diam);
+        return v;
+      }
+    }
+    // Full reduction: add owners' columns until the pivot is new (or nothing is left).
+    heap.clear();
+    cofaces(s, (key, diam) => heap.push(key, diam));
+    const extra = new Map<number, Simplex>();
+    const toggle = (x: Simplex) => { if (extra.has(x.key)) extra.delete(x.key); else extra.set(x.key, x); };
+    for (;;) {
+      const piv = heap.pivot();
+      if (!piv) { add(dim, s.diam, Infinity); break; }
+      const o = lookup(dim, piv.key, piv.diam);
+      if (!o) {
+        owner.set(piv.key, { simplex: s, extra: [...extra.values()] });
+        add(dim, s.diam, piv.diam);
+        break;
+      }
+      for (const x of [o.simplex, ...o.extra]) {
+        cofaces(x, (key, diam) => heap.push(key, diam));
+        toggle(x);
+      }
+    }
+    return -1;
+  };
+
+  if (maxDim >= 1) {
+    let apparent = 0;
+    // Union-find retained filtration order.
+    for (let i = columns.length - 1; i >= 0; i--) {
+      const edge = columns[i];
+      const v = reduce(edge, 1);
+      if (v >= 0) {
+        const [a, b] = edge.verts;
+        if ((a < v || dist(b, v) < edge.diam) && (b < v || dist(a, v) < edge.diam)) apparent++;
       }
     }
     stats.columns.push(columns.length);
     stats.apparentPairs.push(apparent);
+  }
 
-    if (dim < maxDim) {
-      // Next dimension's columns: every (dim+1)-simplex in the filtration, minus the pivots
-      // just found (clearing: their columns reduce to zero).
-      const next: Simplex[] = [];
-      let count = 0;
-      for (const e of edges) {
-        // Each triangle is generated exactly once, from its edge on the two smallest vertices.
-        cofaces(e, (key, diam, v) => {
-          if (v < e.verts[0]) return;
-          if (++count > budget) throw new Error(`more than ${budget} triangles: lower threshold or maxDim, or raise maxSimplices`);
-          if (!owner.has(key)) next.push(simplexWith(e, v, diam));
-        });
+  if (maxDim === 2) {
+    const cleared = new Set(owner.keys());
+    owner.clear();
+    let count = 0, processed = 0, apparent = 0;
+    const batch: Simplex[] = [];
+    const neighbors = new Int32Array(n);
+    // Stream one diameter at a time. Assign each triangle to the largest-key
+    // edge attaining its diameter, including ties.
+    for (let i = edges.length - 1; i >= 0; i--) {
+      const { verts: [a, b], diam } = edges[i];
+      let size = 0;
+      for (let v = n - 1; v >= 0; v--) {
+        if (v !== a && v !== b && dist(a, v) <= diam && dist(b, v) <= diam) neighbors[size++] = v;
       }
-      columns = next;
+      for (let j = 0; j < size; j++) {
+        const v = neighbors[j];
+        if ((v > b && dist(a, v) === diam) || (v > a && dist(b, v) === diam)) continue;
+        if (++count > budget) throw new Error("more than " + budget + " triangles: lower threshold or maxDim, or raise maxSimplices");
+        const x = Math.max(a, v), z = Math.min(b, v), y = a + b + v - x - z;
+        const key = binom(x, 3) + binom(y, 2) + z;
+        if (cleared.has(key)) continue;
+        processed++;
+
+        // Only a larger neighbor can give an apparent pair: dropping v
+        // also preserves edge (a,b). Test the earliest coface only.
+        let paired = false;
+        for (let k = 0; k < j; k++) {
+          const w = neighbors[k];
+          const d = dist(v, w);
+          if (d > diam) continue;
+          paired = (a < w || Math.max(dist(b, v), dist(b, w), d) < diam) &&
+                   (b < w || Math.max(dist(a, v), dist(a, w), d) < diam);
+          break;
+        }
+        if (paired) {
+          apparent++;
+          add(2, diam, diam);
+        } else {
+          batch.push({ verts: [x, y, z], key, diam });
+        }
+      }
+      if (i === 0 || edges[i - 1].diam !== diam) {
+        if (batch.length > 1) batch.sort((a, b) => a.key - b.key);
+        for (const triangle of batch) reduce(triangle, 2);
+        batch.length = 0;
+      }
     }
+    stats.columns.push(processed);
+    stats.apparentPairs.push(apparent);
   }
 
   pairs.sort((a, b) => a.dim - b.dim || a.birth - b.birth || a.death - b.death);

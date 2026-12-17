@@ -17,13 +17,20 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/ripser-reference.jso
   cases: Case[];
 };
 
-const close = (a: number, b: number) => Math.abs(a - b) <= 1e-5 * (1 + Math.abs(b));
+const close = (a: number, b: number) =>
+  a === b || (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-5 * (1 + Math.abs(b)));
+
+it("distinguishes an essential bar from a finite one in either direction", () => {
+  expect(close(Infinity, Infinity)).toBe(true);
+  expect(close(1, Infinity)).toBe(false);
+  expect(close(Infinity, 1)).toBe(false);
+});
 
 describe(`agrees with ${fixture.generator}`, () => {
   for (const c of fixture.cases) {
     it(c.name, () => {
       const input = c.points ?? DistanceMatrix.fromSquare(c.matrix!);
-      const { pairs } = ripsPersistence(input, { maxDim: 2, ...(c.threshold ? { threshold: c.threshold } : {}) });
+      const { pairs } = ripsPersistence(input, { maxDim: 2, threshold: c.threshold });
       for (let k = 0; k <= 2; k++) {
         const ours = pairs
           .filter((p) => p.dim === k && p.death - p.birth > 1e-6)
@@ -35,7 +42,7 @@ describe(`agrees with ${fixture.generator}`, () => {
         expect(ours.length, `H${k} bar count`).toBe(theirs.length);
         ours.forEach(([b, d], i) => {
           const [tb, td] = theirs[i];
-          expect(close(b, tb) && (d === td || close(d, td)), `H${k} bar ${i}: [${b}, ${d}) vs [${tb}, ${td})`).toBe(true);
+          expect(close(b, tb) && close(d, td), `H${k} bar ${i}: [${b}, ${d}) vs [${tb}, ${td})`).toBe(true);
         });
       }
     });
