@@ -1,5 +1,5 @@
 import { DistanceMatrix } from "./distance.js";
-import { bars, significant } from "./diagram.js";
+import { bars, type Bar } from "./diagram.js";
 import { ripsPersistence } from "./rips.js";
 
 /**
@@ -39,23 +39,39 @@ export interface NaturalClusters {
 }
 
 /**
- * Let the data choose the number of clusters: components whose H0 bars stand out from the
- * rest (lifetime > factor x median) are real; cut just below the scale where the first of
- * them would merge. With no stand-out bar, everything is one cluster.
+ * Where to cut an H0 barcode. Sort the merge scales (finite deaths, zero-length bars included)
+ * from largest down and find the biggest drop between neighbours. If the scale above the drop
+ * is at least `factor` times the one below it, the bars above are separate clusters; otherwise
+ * nothing stands out and the data is one cluster (plus any bars that never die).
+ *
+ * Only the single biggest drop is tested, so the many tiny ratios between near-zero merge
+ * scales inside a dense cluster can never split it.
+ */
+export function persistenceGap(items: readonly Bar[], factor = 3): { count: number; scale: number } {
+  if (!(factor > 1)) throw new Error("factor must be greater than 1");
+  const essential = items.filter((b) => !Number.isFinite(b.death)).length;
+  const deaths = items.filter((b) => Number.isFinite(b.death)).map((b) => b.death).sort((a, b) => b - a);
+  let cut = 0;
+  let drop = 0;
+  for (let k = 1; k < deaths.length; k++) {
+    const d = deaths[k - 1] - deaths[k];
+    if (d > drop) { drop = d; cut = k; }
+  }
+  if (cut > 0 && deaths[cut - 1] >= factor * deaths[cut]) {
+    return { count: cut + essential, scale: (deaths[cut - 1] + deaths[cut]) / 2 };
+  }
+  return { count: essential, scale: deaths[0] ?? 0 };
+}
+
+/**
+ * Let the data choose the number of clusters: cut the single-linkage tree inside the biggest
+ * clear gap of the H0 barcode (see `persistenceGap`). Uniform noise stays one cluster.
  */
 export function naturalClusters(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, factor = 3): NaturalClusters {
   const dm = input instanceof DistanceMatrix ? input : DistanceMatrix.fromPoints(input);
   if (dm.size === 0) return { count: 0, scale: 0, labels: [] };
-  const h0 = bars(ripsPersistence(dm, { maxDim: 0 }).pairs, 0);
-  const strong = significant(h0, factor);
-  if (strong.length === 0) {
-    const scale = dm.diameter();
-    return { count: 1, scale, labels: new Array(dm.size).fill(0) };
-  }
-  const weakest = Math.min(...strong.map((b) => b.death));
-  const below = h0.filter((b) => Number.isFinite(b.death) && b.death < weakest).map((b) => b.death);
-  const floor = below.length ? Math.max(...below) : 0;
-  const scale = (floor + weakest) / 2;
+  const h0 = bars(ripsPersistence(dm, { maxDim: 0, keepZeroPersistence: true }).pairs, 0);
+  const { scale } = persistenceGap(h0, factor);
   const labels = componentsAt(dm, scale);
   return { count: Math.max(...labels) + 1, scale, labels };
 }

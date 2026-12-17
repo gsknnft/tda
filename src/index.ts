@@ -12,4 +12,5 @@ export {
   type ChangeOptions, type ChangeResult,
   type DriftOptions, type DriftResult, type PeriodicityOptions, type PeriodicityResult, type RegimeOptions, type RegimeResult,
 } from "./timeseries.js";
-export { componentsAt, naturalClusters, type NaturalClusters } from "./clusters.js";
+export { componentsAt, naturalClusters, persistenceGap, type NaturalClusters } from "./clusters.js";
+export { landmarks, type Landmarks } from "./landmarks.js";

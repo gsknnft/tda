@@ -69,11 +69,30 @@ detectRegimeChanges(signal, { window: 60, step: 15, dim: 3, tau: 5 }).changeAt; 
 ## Clusters
 
 ```ts
-import { naturalClusters, componentsAt } from "@gsknnft/tda";
+import { naturalClusters, componentsAt, persistenceGap } from "@gsknnft/tda";
 
 naturalClusters(points); // { count, scale, labels }: the number of clusters comes from the H0 barcode
 componentsAt(points, 0.5); // single-linkage labels at a fixed scale
+persistenceGap(h0Bars); // { count, scale }: the cut naturalClusters uses, for barcodes you built yourself
 ```
+
+`naturalClusters` sorts the scales at which components merge and finds the biggest drop between neighbours. If the scale above the drop is at least 3× the one below it (`factor`), the components above it are separate clusters. Otherwise the data is one cluster. Uniform noise stays one cluster at any density: the tests check 200 random points in the square and on the circle, over 6 seeds each.
+
+## Large clouds: landmarks
+
+Full Rips is O(n²) in memory and often worse in time. For big clouds, compute the diagram on a farthest-point sample:
+
+```ts
+import { DistanceMatrix, landmarks, ripsPersistence } from "@gsknnft/tda";
+
+const { indices, radius } = landmarks(points, 200); // no n × n matrix needed
+const sample = DistanceMatrix.fromPoints(indices.map((i) => points[i]));
+const { pairs } = ripsPersistence(sample);
+// Every point is within `radius` of a landmark, so the sampled diagram is within
+// 2 × radius of the full one in bottleneck distance (Rips stability).
+```
+
+The tests compare full and sampled diagrams on noisy circles and check that the 2 × radius bound holds.
 
 ## Performance
 

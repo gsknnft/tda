@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DistanceMatrix, bars, bettiCurve, bottleneck, componentsAt, delayEmbedding, detectRegimeChanges, landscape, linspace,
-  naturalClusters, periodicity, persistentEntropy, phaseDistances, ripsPersistence, significant, similarityToDistance,
+  DistanceMatrix, bars, bettiCurve, bottleneck, componentsAt, delayEmbedding, detectRegimeChanges, landmarks, landscape,
+  linspace, naturalClusters, periodicity, persistenceGap, persistentEntropy, phaseDistances, ripsPersistence, significant, similarityToDistance,
   topologicalDrift, totalPersistence, wasserstein, type Bar,
 } from "../src/index.js";
 import { rng } from "./helpers.js";
@@ -148,6 +148,37 @@ describe("clusters", () => {
     expect(naturalClusters(phaseDistances([0, 0.05, 0.1, 3, 3.05, 3.1])).count).toBe(2);
   });
 
+  it("keeps uniform noise as one cluster, however dense", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = rng(seed);
+      expect(naturalClusters(Array.from({ length: 200 }, () => [r(), r()])).count).toBe(1);
+      expect(naturalClusters(phaseDistances(Array.from({ length: 200 }, () => 2 * Math.PI * r()))).count).toBe(1);
+    }
+  });
+
+  it("finds dense groups on the circle", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = rng(seed);
+      const phases = Array.from({ length: 300 }, (_, i) => (i % 3) * 2.1 + 0.3 * r());
+      const res = naturalClusters(phaseDistances(phases));
+      expect(res.count).toBe(3);
+      expect(res.labels.every((l, i) => l === res.labels[i % 3])).toBe(true);
+    }
+  });
+
+  it("counts groups of exact duplicates", () => {
+    expect(naturalClusters([[0], [0], [0], [7], [7]]).count).toBe(2);
+    expect(naturalClusters([[0], [1], [2], [3], [4]]).count).toBe(1);
+  });
+
+  it("persistenceGap needs a clear jump", () => {
+    const at = (...d: number[]) => d.map((death) => ({ birth: 0, death }));
+    expect(persistenceGap([...at(1, 1, 1), { birth: 0, death: Infinity }])).toEqual({ count: 1, scale: 1 });
+    expect(persistenceGap([...at(9, 0.1, 0.1), { birth: 0, death: Infinity }])).toEqual({ count: 2, scale: 4.55 });
+    expect(persistenceGap([...at(2.5, 1, 0.9), { birth: 0, death: Infinity }]).count).toBe(1);
+    expect(() => persistenceGap([], 1)).toThrow(/factor/);
+  });
+
   it("similarityToDistance maps correlation to chord distance", () => {
     const dm = similarityToDistance([[1, 1, -1], [1, 1, -1], [-1, -1, 1]]);
     expect(dm.get(0, 1)).toBe(0);
@@ -159,5 +190,46 @@ describe("clusters", () => {
     const sq = [[0, 1, 2], [1, 0, 3], [2, 3, 0]];
     expect(DistanceMatrix.fromSquare(sq).toSquare()).toEqual(sq);
     expect(DistanceMatrix.fromSquare(sq).enclosingRadius()).toBe(2);
+    expect(DistanceMatrix.fromSquare(sq).subset([2, 0]).toSquare()).toEqual([[0, 2], [2, 0]]);
+    expect(() => DistanceMatrix.fromSquare(sq).subset([3])).toThrow(/range/);
+  });
+});
+
+describe("landmarks", () => {
+  const circle = (r: () => number, n: number) => Array.from({ length: n }, () => {
+    const t = 2 * Math.PI * r();
+    return [Math.cos(t) + 0.05 * r(), Math.sin(t) + 0.05 * r()];
+  });
+
+  it("covers every point within the reported radius", () => {
+    const pts = circle(rng(3), 300);
+    const { indices, radius } = landmarks(pts, 40);
+    expect(new Set(indices).size).toBe(40);
+    for (const p of pts) {
+      const near = Math.min(...indices.map((i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])));
+      expect(near).toBeLessThanOrEqual(radius + 1e-12);
+    }
+    expect(landmarks(pts, 80).radius).toBeLessThan(radius);
+  });
+
+  it("keeps the landmark diagram within 2 * radius of the full one", () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const dm = DistanceMatrix.fromPoints(circle(rng(seed), 150));
+      const full = bars(ripsPersistence(dm).pairs, 1);
+      for (const k of [15, 30, 60]) {
+        const { indices, radius } = landmarks(dm, k);
+        const sub = bars(ripsPersistence(dm.subset(indices)).pairs, 1);
+        expect(bottleneck(full, sub)).toBeLessThanOrEqual(2 * radius + 1e-9);
+      }
+    }
+  });
+
+  it("handles duplicates, small inputs and bad arguments", () => {
+    expect(landmarks([[1], [1], [1]], 3)).toEqual({ indices: [0], radius: 0 });
+    expect(landmarks([], 5)).toEqual({ indices: [], radius: 0 });
+    expect(landmarks([[0], [4]], 9)).toEqual({ indices: [0, 1], radius: 0 });
+    expect(landmarks([[0], [4]], 1)).toEqual({ indices: [0], radius: 4 });
+    expect(() => landmarks([[0]], 0)).toThrow(/count/);
+    expect(() => landmarks([[0]], 1, { first: 2 })).toThrow(/first/);
   });
 });

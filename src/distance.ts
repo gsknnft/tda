@@ -116,6 +116,15 @@ export class DistanceMatrix {
     return best;
   }
 
+  /** Distances among the given points only, in the given order. */
+  subset(indices: ArrayLike<number>): DistanceMatrix {
+    for (let k = 0; k < indices.length; k++) {
+      const i = indices[k];
+      if (!Number.isInteger(i) || i < 0 || i >= this.size) throw new Error(`index ${i} is out of range`);
+    }
+    return DistanceMatrix.fromFunction(indices.length, (a, b) => this.get(indices[a], indices[b]));
+  }
+
   /** The full square matrix, for display or export. */
   toSquare(): number[][] {
     return Array.from({ length: this.size }, (_, i) => Array.from({ length: this.size }, (_, j) => this.get(i, j)));
