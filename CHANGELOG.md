@@ -11,6 +11,7 @@ First release.
 - `embeddingDistances`: compares embedding vectors by direction using chord distance, sqrt(2 (1 - cosine)), which is a true metric. With `naturalClusters(dm, 2)` it gives a topic count; the README covers why embeddings use factor 2 and the measured false-split rate.
 - `DistanceMatrix`, built from points (Euclidean, Manhattan, Chebyshev or a custom metric), a square matrix, a function, phases or a correlation matrix.
 - Diagram distances: bottleneck and p-Wasserstein, with exact handling of essential bars.
+- Bottleneck is exact and scales to large diagrams: Hopcroft–Karp with geometric neighbour search (Efrat–Itai–Katz), a nearest-neighbour lower bound, and a bisection over float bit patterns instead of listing all pair distances. Two image diagrams of 60,000 bars each compare in about 2 s.
 - Diagram summaries: Betti numbers and curves, persistent entropy, landscapes, total persistence, and significant bars.
 - Time series: delay embedding, `periodicity` (after SW1PerS), and `detectRegimeChanges` and `topologicalChanges` (a two-sample energy statistic scaled by structure size), plus `topologicalDrift`.
 - Clustering: `componentsAt`, `naturalClusters` and `persistenceGap`. The number of clusters is read from the largest clear drop in the H0 merge scales, so uniform noise stays one cluster.

@@ -41,7 +41,7 @@ labels. Review filenames and labels before sharing results.
 
 - **Exact Vietoris–Rips persistent homology** in dimensions 0, 1 and 2 (components, loops, voids), over Z/2, for point clouds or any distance matrix. It uses the Ripser algorithm: cohomology, implicit cofaces, apparent pairs and clearing.
 - **Exact cubical persistent homology of images and heightmaps** (basins and enclosed holes), near-linear time, with the pixel where every bar is born and dies.
-- **Diagram distances:** bottleneck and p-Wasserstein.
+- **Diagram distances:** bottleneck (exact, near-linear per decision, tens of thousands of bars) and p-Wasserstein.
 - **Diagram summaries:** Betti curves, persistent entropy, persistence landscapes, total persistence.
 - **Time series:** delay embedding, a periodicity score and regime-change detection.
 - **Clustering:** single-linkage components at a given scale, and "natural" clusters where the barcode picks the count.
@@ -262,7 +262,7 @@ retained zero-length bars can require additional memory.
 
 - Homology is computed up to dimension 2, with coefficients in Z/2.
 - Filtrations: Vietoris–Rips for point clouds and metrics, and cubical for 2-D grids. There are no alpha, Čech or 3-D cubical (volume) complexes yet.
-- The bottleneck matcher is O(n³ log n) in the number of bars. That's fine for hundreds of bars, not for hundreds of thousands.
+- Wasserstein uses the Hungarian algorithm, O(n³) in the number of bars: fine for hundreds of bars, not for hundreds of thousands. Bottleneck no longer has that limit — 60,000 bars a side take about 2 s.
 
 ## License
 

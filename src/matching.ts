@@ -1,3 +1,4 @@
+import { finiteBottleneck } from "./bottleneck.js";
 import type { Bar } from "./diagram.js";
 
 const linf = (a: Bar, b: Bar) => Math.max(Math.abs(a.birth - b.birth), Math.abs(a.death - b.death));
@@ -75,54 +76,19 @@ export function wasserstein(a: readonly Bar[], b: readonly Bar[], p = 2): number
   return total ** (1 / p);
 }
 
-/** Is there a perfect matching using only pairs at cost <= delta? (Kuhn's augmenting paths.) */
-function matchable(A: Bar[], B: Bar[], delta: number): boolean {
-  const m = A.length, k = B.length, n = m + k;
-  const adj: number[][] = Array.from({ length: n }, () => []);
-  for (let i = 0; i < m; i++) {
-    for (let j = 0; j < k; j++) if (linf(A[i], B[j]) <= delta) adj[i].push(j);
-    if (toDiagonal(A[i]) <= delta) for (let l = 0; l < m; l++) adj[i].push(k + l);
-  }
-  for (let r = 0; r < k; r++) {
-    for (let j = 0; j < k; j++) if (toDiagonal(B[j]) <= delta) adj[m + r].push(j);
-    for (let l = 0; l < m; l++) adj[m + r].push(k + l);
-  }
-  const matchCol = new Int32Array(n).fill(-1);
-  for (let row = 0; row < n; row++) {
-    const seen = new Uint8Array(n);
-    const augment = (r: number): boolean => {
-      for (const c of adj[r]) {
-        if (seen[c]) continue;
-        seen[c] = 1;
-        if (matchCol[c] === -1 || augment(matchCol[c])) { matchCol[c] = r; return true; }
-      }
-      return false;
-    };
-    if (!augment(row)) return false;
-  }
-  return true;
-}
-
 /**
  * Bottleneck distance between two diagrams of one dimension: the smallest delta such that
  * every bar can be matched within delta (L-infinity) to a bar of the other diagram or to
  * the diagonal. The stability theorem bounds it by the sup-norm change of the input.
+ *
+ * Exact, and fast on large diagrams: Hopcroft-Karp with geometric neighbour search for each
+ * decision, and a bisection over the doubles themselves (at most 64 decisions), so the
+ * m x k pair distances are never listed.
  */
 export function bottleneck(a: readonly Bar[], b: readonly Bar[]): number {
   const A = split(a), B = split(b);
   if (A.essential.length !== B.essential.length) return Infinity;
   let floor = 0;
   for (let i = 0; i < A.essential.length; i++) floor = Math.max(floor, Math.abs(A.essential[i] - B.essential[i]));
-
-  const candidates = new Set<number>([0]);
-  for (const x of A.finite) { candidates.add(toDiagonal(x)); for (const y of B.finite) candidates.add(linf(x, y)); }
-  for (const y of B.finite) candidates.add(toDiagonal(y));
-  const sorted = [...candidates].sort((x, y) => x - y);
-  let lo = 0, hi = sorted.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (matchable(A.finite, B.finite, sorted[mid])) hi = mid;
-    else lo = mid + 1;
-  }
-  return Math.max(floor, sorted[lo]);
+  return Math.max(floor, finiteBottleneck(A.finite, B.finite));
 }
