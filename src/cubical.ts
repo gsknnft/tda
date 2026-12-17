@@ -60,7 +60,7 @@ export interface CubicalResult {
   height: number;
 }
 
-class BarBuffer {
+export class BarBuffer {
   length = 0;
   dim: Uint8Array;
   birth: Float64Array;
@@ -154,7 +154,7 @@ const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
  * so unsigned order equals numeric order; being stable, it keeps equal values in index order.
  * 4-7x faster than a comparator sort on a megapixel. Values must be finite, with no -0.
  */
-function sortedOrder(v: Float64Array): Uint32Array {
+export function sortedOrder(v: Float64Array): Uint32Array {
   const n = v.length;
   let order = new Uint32Array(n);
   for (let i = 0; i < n; i++) order[i] = i;
@@ -195,7 +195,7 @@ function sortedOrder(v: Float64Array): Uint32Array {
   return order;
 }
 
-function find(parent: Int32Array, x: number): number {
+export function find(parent: Int32Array, x: number): number {
   while (parent[x] !== x) {
     parent[x] = parent[parent[x]];
     x = parent[x];

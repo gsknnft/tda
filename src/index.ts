@@ -18,5 +18,6 @@ export { landmarks, type Landmarks } from "./landmarks.js";
 export {
   cubicalPairs, cubicalPersistence, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid,
 } from "./cubical.js";
+export { cubicalPersistence3d, type Cubical3dOptions, type Cubical3dResult, type Volume } from "./cubical3d.js";
 export { wrapWorker, type TdaWorker, type WorkerLike } from "./client.js";
 export { handleRequest, workerFunctions, type WorkerFunction, type WorkerRequest, type WorkerResponse } from "./worker-core.js";

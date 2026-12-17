@@ -1,5 +1,6 @@
 import type { NaturalClusters } from "./clusters.js";
 import { cubicalPairs, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid } from "./cubical.js";
+import type { Cubical3dOptions, Cubical3dResult, Volume } from "./cubical3d.js";
 import type { Bar } from "./diagram.js";
 import type { RipsOptions, RipsResult } from "./rips.js";
 import type { PeriodicityOptions, PeriodicityResult, RegimeOptions, RegimeResult } from "./timeseries.js";
@@ -19,6 +20,7 @@ type Points = number[][];
 export interface TdaWorker {
   ripsPersistence(input: Points, options?: RipsOptions): Promise<RipsResult>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
+  cubicalPersistence3d(input: Volume, options?: Cubical3dOptions): Promise<Cubical3dResult>;
   naturalClusters(input: Points, factor?: number): Promise<NaturalClusters>;
   embeddingClusters(vectors: Points, factor?: number): Promise<NaturalClusters>;
   periodicity(series: number[], options?: PeriodicityOptions): Promise<PeriodicityResult>;
@@ -88,6 +90,24 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
         bars,
         width,
         height,
+        get pairs() {
+          return (pairs ??= cubicalPairs(bars));
+        },
+      };
+    },
+    async cubicalPersistence3d(input, options) {
+      const { bars, width, height, depth } = (await call("cubicalPersistence3d", [input, options])) as {
+        bars: CubicalBars;
+        width: number;
+        height: number;
+        depth: number;
+      };
+      let pairs: CubicalPair[] | undefined;
+      return {
+        bars,
+        width,
+        height,
+        depth,
         get pairs() {
           return (pairs ??= cubicalPairs(bars));
         },

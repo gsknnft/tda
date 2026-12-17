@@ -41,6 +41,7 @@ labels. Review filenames and labels before sharing results.
 
 - **Exact Vietoris–Rips persistent homology** in dimensions 0, 1 and 2 (components, loops, voids), over Z/2, for point clouds or any distance matrix. It uses the Ripser algorithm: cohomology, implicit cofaces, apparent pairs and clearing.
 - **Exact cubical persistent homology of images and heightmaps** (basins and enclosed holes), near-linear time, with the pixel where every bar is born and dies.
+- **Exact cubical persistent homology of 3-D volumes** (basins, tunnels and voids), about twice as fast as GUDHI on the measured volumes.
 - **Diagram distances:** bottleneck (exact, near-linear per decision, tens of thousands of bars) and p-Wasserstein.
 - **Diagram summaries:** Betti curves, persistent entropy, persistence landscapes, total persistence.
 - **Time series:** delay embedding, a periodicity score and regime-change detection.
@@ -118,6 +119,29 @@ It runs one sort, a radix sort on the float bits, then union-find. H1 comes by d
 
 Correctness is checked against a brute-force oracle. It builds both cubical complexes explicitly and compares the rank of H_k(X_s) → H_k(X_t), for every pair of levels s ≤ t, on 576 random images with heavy ties, signed values and -0. That pins down the whole diagram, not just the Betti numbers.
 
+## Volumes
+
+```ts
+import { cubicalPersistence3d } from "@gsknnft/tda";
+
+// voxel (x, y, z) is data[(z * height + y) * width + x]
+const { pairs } = cubicalPersistence3d({ width, height, depth, data }, { minPersistence: 0.05 });
+```
+
+The same sublevel filtration, one dimension up: CT and MRI scans, density fields, voxel terrain, simulation output.
+- **H0 bars are basins**, as in 2-D.
+- **H1 bars are tunnels**: loops that can't be shrunk, like the hole through a ring or a handle. Born when the loop closes, dead when it's filled across.
+- **H2 bars are voids**: cavities sealed off from the outside. Born when the last face of the shell closes, dead when the highest voxel inside fills it (`deathAt`).
+
+`connectivity: 6` (the default) joins voxels through faces only; `26` treats them as closed cubes that also touch along edges and at corners. Options and the typed-array `bars` work as in 2-D.
+
+H0 is union-find, and H2 is union-find on the complement by duality. H1 needs real matrix reduction, but only for the squares the H2 pass didn't claim, with the edges H0 already paired removed from each column ("clear and compress"). Memory is about 100–150 bytes per voxel; 128³ takes 4–9 s on one thread (see Performance).
+
+Checked three ways:
+- against a brute-force rank-invariant oracle on 152 random volumes, both constructions, with ties, signed values and -0;
+- against the 2-D implementation on volumes one voxel deep;
+- against GUDHI, full diagrams bar for bar on 48³ noise and smooth fields (about 90,000 bars, no mismatches), and bar counts per dimension at 128³.
+
 ## Comparing and summarising diagrams
 
 ```ts
@@ -176,7 +200,7 @@ import { createRequire } from "node:module";
 const tda = wrapWorker(new Worker(createRequire(import.meta.url).resolve("@gsknnft/tda/worker")));
 ```
 
-The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `naturalClusters`, `embeddingClusters`, `periodicity`, `detectRegimeChanges`, `wasserstein` and `bottleneck`.
+The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `cubicalPersistence3d`, `naturalClusters`, `embeddingClusters`, `periodicity`, `detectRegimeChanges`, `wasserstein` and `bottleneck`.
 - `embeddingClusters(vectors, factor)` runs `naturalClusters(embeddingDistances(vectors), factor)` inside the worker.
 - Worker errors, message decoding failures and Node exits reject pending and future calls. Create a fresh worker and wrapper to restart. In browsers call the wrapper's `terminate()` because direct termination has no exit event.
 - **Inputs** are copied into the worker. For a distance matrix, pass point clouds or a plain `number[][]`, not a `DistanceMatrix` instance.
@@ -236,6 +260,8 @@ can change the comparison.
 | 1024² heightmap | 0.33 s | 2.1 s |
 | 1024² noise | 0.43 s | 3.9 s |
 | 2048² noise | 2.7 s | 15.7 s |
+| 128³ smooth volume, 6 / 26-connected | 4.2 / 4.0 s | 10.1 / 11.5 s |
+| 128³ noise volume, 6 / 26-connected | 7.2 / 8.8 s | 18.1 / 21.0 s |
 
 The GUDHI runs matched bar counts in each dimension. The comparison did
 not check individual cubical endpoints. After building, run `pnpm bench` for
@@ -261,7 +287,8 @@ retained zero-length bars can require additional memory.
 ## Limits
 
 - Homology is computed up to dimension 2, with coefficients in Z/2.
-- Filtrations: Vietoris–Rips for point clouds and metrics, and cubical for 2-D grids. There are no alpha, Čech or 3-D cubical (volume) complexes yet.
+- Filtrations: Vietoris–Rips for point clouds and metrics, and cubical for 2-D images and 3-D volumes. There are no alpha or Čech complexes yet.
+- Volumes are capped at 2^26 voxels (about 400³), and memory runs 100–150 bytes per voxel.
 - Wasserstein uses the Hungarian algorithm, O(n³) in the number of bars: fine for hundreds of bars, not for hundreds of thousands. Bottleneck no longer has that limit — 60,000 bars a side take about 2 s.
 
 ## License

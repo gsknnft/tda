@@ -2,10 +2,12 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { describe, expect, it } from "vitest";
-import { cubicalPersistence, handleRequest, ripsPersistence, wrapWorker } from "../src/index.js";
+import { cubicalPersistence, cubicalPersistence3d, handleRequest, ripsPersistence, wrapWorker } from "../src/index.js";
 
 const square = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const ring = [[9, 9, 9, 9, 9], [9, 0, 0, 0, 9], [9, 0, 9, 0, 9], [9, 0, 0, 0, 9], [9, 9, 9, 9, 9]];
+// a 3 x 3 x 3 shell of 0 around a 9: one void
+const shell = { width: 3, height: 3, depth: 3, data: Array.from({ length: 27 }, (_, i) => (i === 13 ? 9 : 0)) };
 
 describe("worker protocol", () => {
   it("runs a request and transfers cubical buffers", () => {
@@ -16,6 +18,10 @@ describe("worker protocol", () => {
     const cubical = handleRequest({ id: 2, fn: "cubicalPersistence", args: [ring] });
     expect(cubical.transfer).toHaveLength(5);
     expect(cubical.response.ok && (cubical.response.value as { bars: unknown }).bars).toEqual(cubicalPersistence(ring).bars);
+
+    const volume = handleRequest({ id: 5, fn: "cubicalPersistence3d", args: [shell] });
+    expect(volume.transfer).toHaveLength(5);
+    expect(volume.response).toMatchObject({ ok: true, value: { width: 3, height: 3, depth: 3 } });
   });
 
   it("reports errors and refuses unknown functions", () => {
@@ -50,6 +56,9 @@ describe("worker protocol", () => {
       expect(rips.pairs).toEqual(ripsPersistence(square).pairs);
       expect(cubical.pairs).toEqual(cubicalPersistence(ring).pairs);
       expect(cubical.bars.birth).toBeInstanceOf(Float64Array);
+      const volume = await tda.cubicalPersistence3d(shell);
+      expect(volume.pairs).toEqual(cubicalPersistence3d(shell).pairs);
+      expect(volume.pairs.filter((p) => p.dim === 2)).toHaveLength(1);
       expect((await tda.embeddingClusters([[1, 0], [2, 0], [0, 1], [0, 3]])).count).toBe(2);
       await expect(tda.ripsPersistence([[0], [0, 1]])).rejects.toThrow(/coordinates/);
       expect(await tda.bottleneck([{ birth: 0, death: 1 }], [])).toBeCloseTo(0.5);

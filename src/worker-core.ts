@@ -1,6 +1,7 @@
 import { naturalClusters } from "./clusters.js";
 import { embeddingDistances } from "./distance.js";
 import { cubicalPersistence, type CubicalBars } from "./cubical.js";
+import { cubicalPersistence3d } from "./cubical3d.js";
 import { bottleneck, wasserstein } from "./matching.js";
 import { ripsPersistence } from "./rips.js";
 import { detectRegimeChanges, periodicity } from "./timeseries.js";
@@ -12,6 +13,7 @@ import { detectRegimeChanges, periodicity } from "./timeseries.js";
 export const workerFunctions = {
   ripsPersistence,
   cubicalPersistence,
+  cubicalPersistence3d,
   naturalClusters,
   embeddingClusters: (vectors: number[][], factor?: number) => naturalClusters(embeddingDistances(vectors), factor),
   periodicity,
@@ -39,10 +41,12 @@ export function handleRequest(request: WorkerRequest): { response: WorkerRespons
     if (!Object.hasOwn(workerFunctions, fn)) throw new Error(`unknown function: ${String(fn)}`);
     const run = workerFunctions[fn] as (...a: unknown[]) => unknown;
     const value = run(...args);
-    if (fn === "cubicalPersistence") {
-      const { bars, width, height } = value as { bars: CubicalBars; width: number; height: number };
+    if (fn === "cubicalPersistence" || fn === "cubicalPersistence3d") {
+      // strip the lazy `pairs` getter: only the typed arrays and sizes travel
+      const { bars, width, height, depth } = value as { bars: CubicalBars; width: number; height: number; depth?: number };
       const transfer = [bars.dim.buffer, bars.birth.buffer, bars.death.buffer, bars.birthAt.buffer, bars.deathAt.buffer];
-      return { response: { id, ok: true, value: { bars, width, height } }, transfer };
+      const sizes = depth === undefined ? { width, height } : { width, height, depth };
+      return { response: { id, ok: true, value: { bars, ...sizes } }, transfer };
     }
     return { response: { id, ok: true, value }, transfer: [] };
   } catch (error) {

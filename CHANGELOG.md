@@ -6,6 +6,7 @@ First release.
 
 - Vietoris–Rips persistent homology for H0, H1 and H2 over Z/2. It uses the Ripser algorithm: cohomology, implicit cofaces, zero-apparent pairs and clearing. The default threshold is the enclosing radius.
 - `cubicalPersistence`: exact H0 and H1 of 2-D images and heightmaps under the sublevel filtration, with 4- or 8-connectivity. Every bar reports the pixels where it is born and dies. It runs a radix sort, then union-find, and gets H1 by duality.
+- `cubicalPersistence3d`: exact H0, H1 and H2 of 3-D volumes (basins, tunnels, voids) with 6- or 26-connectivity. Union-find for H0, duality for H2, and a cleared, compressed reduction for H1. Matches GUDHI bar for bar; about twice as fast at 128³. Runs in the worker too.
 - Cubical results also come as typed arrays (`bars`), with `pairs` built lazily. `minPersistence` drops short bars at the source.
 - `@gsknnft/tda/worker` with `wrapWorker`: run the heavy functions in a Web Worker or a Node worker_threads Worker, with the same API as promises. Cubical buffers are transferred.
 - `embeddingDistances`: compares embedding vectors by direction using chord distance, sqrt(2 (1 - cosine)), which is a true metric. With `naturalClusters(dm, 2)` it gives a topic count; the README covers why embeddings use factor 2 and the measured false-split rate.
