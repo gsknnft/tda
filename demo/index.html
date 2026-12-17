@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Topology field guide · TDA</title>
+<link rel="stylesheet" href="/demo/style.css">
+<main>
+<header><b>◈ &nbsp; @gsknnft/tda</b><small>LOCAL WORKER &nbsp; / &nbsp; <span id="source">SYNTHETIC DATA</span></small></header>
+<h1>Topology field guide</h1>
+<nav aria-label="Examples"></nav>
+<div class="import">
+<button id="open">Open local file</button>
+<input id="file" type="file" hidden>
+<div><b id="filename">Files stay in this tab</b><div id="format"></div></div>
+<button id="sample" hidden>Use example</button>
+</div>
+<div id="notice" role="alert"></div>
+<section>
+<div class="plot"><canvas width="960" height="640" role="img"></canvas></div>
+<article>
+<small id="method"></small>
+<h2></h2>
+<p id="guide"></p>
+<label for="control"><span></span><output></output></label>
+<input id="control" type="range">
+<div id="result" aria-live="polite"></div>
+<button id="reset">Reset example ↺</button>
+<button id="save" disabled>Save results</button>
+</article>
+</section>
+</main>
+<script type="module" src="/demo/app.js"></script>
+</html>

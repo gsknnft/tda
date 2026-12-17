@@ -2,6 +2,43 @@
 
 Topological data analysis for TypeScript and JavaScript. Zero dependencies.
 
+### Interactive field guide
+
+From a source checkout with development dependencies installed, run `pnpm demo`
+and open [the local demo](http://127.0.0.1:4179/). Raise the water from 37 to
+44 to see four lakes merge into one. Switch to Image to see regions join while
+their holes survive. Point cloud and Embeddings explore clustering sensitivity.
+Time series compares cycle scores before and after adding noise. Detected
+changes mark window starts, so they can precede the injected transition.
+
+Each view starts with synthetic data. Choose **Open local file** to replace
+the example. Files stay in browser memory, one per view, until you replace
+them, choose **Use example**, or reload. The browser runs TDA in a module
+worker and reuses grid barcodes as you move the threshold. The loopback
+server only serves static assets. The demo limits files to 8 MiB each.
+
+| View | Accepted input | What to try |
+|---|---|---|
+| Terrain | Rectangular CSV of elevations, no header, at least 2 × 2 and up to 262,144 cells | Raise the water level in the original elevation units. The plot marks up to 200 basin minima. |
+| Image | PNG, JPEG or WebP, scaled to fit 640 × 640 | Adjust the brightness cutoff. Transparent areas are composited over white. |
+| Point cloud | 2–512 CSV rows of `x,y` or `x,y,z` | Adjust the gap factor. The plot shows x and y, while distances use every coordinate. |
+| Time series | 128–4096 evenly spaced CSV rows of `value` or `time,value` | Adjust the delay in samples. Times are ignored. Gold markers report zero-based window starts. |
+| Embeddings | JSON array of 2–512 equal-length nonzero vectors, up to 4096 dimensions, or the labeled form below | Adjust the gap factor. The canvas previews the first 12 labels. |
+
+Use plain, unquoted CSV with one row per line. Point clouds and time series
+allow a single optional header. For labeled embeddings, try this JSON file.
+
+```json
+{"labels":["north","up","east","right"],"vectors":[[0,1],[0,2],[1,0],[2,0]]}
+```
+
+**Save results** downloads the current analysis as JSON, including the
+source filename, control setting and relevant measurements. Cluster exports
+include a zero-based group ID for every input row in order, plus any embedding
+labels. Review filenames and labels before sharing results.
+
+## Features
+
 - **Exact Vietoris–Rips persistent homology** in dimensions 0, 1 and 2 (components, loops, voids), over Z/2, for point clouds or any distance matrix. It uses the Ripser algorithm: cohomology, implicit cofaces, apparent pairs and clearing.
 - **Exact cubical persistent homology of images and heightmaps** (basins and enclosed holes), near-linear time, with the pixel where every bar is born and dies.
 - **Diagram distances:** bottleneck and p-Wasserstein.
@@ -139,7 +176,9 @@ import { createRequire } from "node:module";
 const tda = wrapWorker(new Worker(createRequire(import.meta.url).resolve("@gsknnft/tda/worker")));
 ```
 
-The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `naturalClusters`, `periodicity`, `detectRegimeChanges`, `wasserstein` and `bottleneck`.
+The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `naturalClusters`, `embeddingClusters`, `periodicity`, `detectRegimeChanges`, `wasserstein` and `bottleneck`.
+- `embeddingClusters(vectors, factor)` runs `naturalClusters(embeddingDistances(vectors), factor)` inside the worker.
+- Worker errors, message decoding failures and Node exits reject pending and future calls. Create a fresh worker and wrapper to restart. In browsers call the wrapper's `terminate()` because direct termination has no exit event.
 - **Inputs** are copied into the worker. For a distance matrix, pass point clouds or a plain `number[][]`, not a `DistanceMatrix` instance.
 - **Cubical results** come back as transferred typed arrays, so there's no copy.
 - **Errors** reject the promise.
@@ -181,21 +220,42 @@ The tests compare full and sampled diagrams on noisy circles and check that the 
 
 ## Performance
 
-Measured on random points in the unit square or cube, Node 24, a single thread on a laptop. Run `pnpm bench` after building.
+Best of three runs per case on one laptop with matching inputs. These figures
+describe the tested workloads. Hardware, data distribution and library settings
+can change the comparison.
 
-| Points | Dimensions | Homology | Time |
-|---|---|---|---|
-| 300 | 2-D | H0, H1 | 80 ms |
-| 1,000 | 2-D | H0, H1 | 0.8 s |
-| 2,000 | 3-D | H0, H1 | 4 s |
-| 200 | 3-D | H0–H2 | 1.1 s |
+| Rips input | @gsknnft/tda | C++ Ripser via ripser.py 0.7.0 |
+|---|---:|---:|
+| 300 points, H1 | 45 ms | 20 ms |
+| 1,000 points, H1 | 457 ms | 272–319 ms |
+| 2,000 points in 3-D, H1 | 3.8 s | 1.9 s |
+| 200 points in 3-D, H2 | 110 ms | 148 ms |
 
-Memory is O(n²) for the distance matrix.
+| Cubical input | @gsknnft/tda | GUDHI |
+|---|---:|---:|
+| 1024² heightmap | 0.33 s | 2.1 s |
+| 1024² noise | 0.43 s | 3.9 s |
+| 2048² noise | 2.7 s | 15.7 s |
+
+The GUDHI runs matched bar counts in each dimension. The comparison did
+not check individual cubical endpoints. After building, run `pnpm bench` for
+JavaScript timings or `node scripts/bench.mjs --h2` for three seeded H2 runs.
+These scripts do not run the native libraries.
+
+Triangles stream in diameter order. Only unresolved triangles at the current
+diameter need sorting. Apparent pairs are reconstructed if reduction needs them.
+The distance matrix takes O(n²) memory. Large tied batches, reduction state and
+retained zero-length bars can require additional memory.
 
 ## Correctness
 
+- An independent comparison against C++ Ripser covered 44 inputs. The test
+  suite retains 20 fixed inputs and reference diagrams in
+  `tests/fixtures/ripser-reference.json`. It checks counts and endpoints through
+  H2 with float32 tolerance, excluding bars of lifetime at most 1e-6. Essential
+  bars must match exactly on infinite death. No Python installation is needed.
 - The tests check exact diagrams: a square, a hexagon (loop, then void), a figure eight and a noisy circle.
-- On 22 random spaces, Euclidean and arbitrary metrics alike, the Betti numbers implied by the barcode must equal Betti numbers computed by brute force from boundary-matrix ranks, at every scale.
+- On 32 random spaces, including tied dissimilarities, the Betti numbers implied by the barcode must equal Betti numbers computed by brute force from boundary-matrix ranks, at every scale.
 - Properties are checked too: the enclosing-radius cutoff changes nothing, both distances satisfy the metric axioms, Wasserstein ≥ bottleneck, and the stability bound holds under perturbation.
 
 ## Limits
