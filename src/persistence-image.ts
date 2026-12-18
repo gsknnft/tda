@@ -11,6 +11,36 @@ export interface PersistenceImageOptions {
   width?: number;
   /** Rows, default 20. */
   height?: number;
+  /**
+   * How much each bar counts, from its lifetime l = death - birth:
+   * - "lifetime" (default): l, so short noise bars fade out;
+   * - "uniform": 1, every bar counts the same;
+   * - { power: p }: l^p, e.g. p = 2 to favour long bars more strongly;
+   * - { arctan: c, power?: p }: atan(c * l^p), grows like l for short bars but levels off at
+   *   pi/2, so one huge bar cannot drown the rest (the persistence-weighted kernel weighting).
+   */
+  weight?: PersistenceWeight;
+}
+
+export type PersistenceWeight = "lifetime" | "uniform" | { power: number } | { arctan: number; power?: number };
+
+function weighting(weight: PersistenceWeight = "lifetime"): (lifetime: number) => number {
+  if (weight === "lifetime") return l => l;
+  if (weight === "uniform") return () => 1;
+  const positive = (value: unknown, name: string) => {
+    if (typeof value !== "number" || !(value > 0) || !Number.isFinite(value))
+      throw new Error(`weight ${name} must be finite and positive`);
+    return value;
+  };
+  if (typeof weight === "object" && weight !== null && "arctan" in weight) {
+    const c = positive(weight.arctan, "arctan"), p = weight.power === undefined ? 1 : positive(weight.power, "power");
+    return l => Math.atan(c * l ** p);
+  }
+  if (typeof weight === "object" && weight !== null && "power" in weight) {
+    const p = positive(weight.power, "power");
+    return l => l ** p;
+  }
+  throw new Error('weight must be "lifetime", "uniform", { power } or { arctan, power? }');
 }
 
 function edges(range: readonly [number, number], count: number): Float64Array {
@@ -76,7 +106,7 @@ function axisMass(edges: Float64Array, center: number, sigma: number, out: Float
 }
 
 /**
- * Lifetime-weighted persistence image of a single dimension. Pixel (x,y)
+ * Persistence image of a single dimension, lifetime-weighted unless `weight` says otherwise. Pixel (x,y)
  * lives at y * width + x, increasing from low birth and low persistence.
  * Essential and diagonal bars contribute nothing. Gaussian mass outside the
  * bounds is cropped. Use the same grid and sigma for every sample.
@@ -86,6 +116,7 @@ export function persistenceImage(items: readonly Bar[], options: PersistenceImag
   if (!(sigma > 0) || !Number.isFinite(sigma)) throw new Error("sigma must be finite and positive");
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width * height > 2 ** 24)
     throw new Error("image dimensions must be positive integers with at most 2^24 pixels");
+  const weigh = weighting(options.weight);
   const xs = edges(options.birthRange, width), ys = edges(options.persistenceRange, height);
   const dx = new Float64Array(width), dy = new Float64Array(height);
   const pixels = new Float64Array(width * height);
@@ -93,9 +124,11 @@ export function persistenceImage(items: readonly Bar[], options: PersistenceImag
     if (!Number.isFinite(birth) || typeof death !== "number" || death < birth ||
         (death !== Infinity && !Number.isFinite(death - birth))) throw new Error("invalid persistence bar");
     if (death === Infinity || death === birth) continue;
-    const weight = death - birth;
+    const lifetime = death - birth;
+    const weight = weigh(lifetime);
+    if (!Number.isFinite(weight)) throw new Error("bar weight is not finite");
     axisMass(xs, birth, sigma, dx);
-    axisMass(ys, weight, sigma, dy);
+    axisMass(ys, lifetime, sigma, dy);
     for (let y = 0; y < height; y++) {
       const scale = weight * dy[y];
       if (!scale) continue;

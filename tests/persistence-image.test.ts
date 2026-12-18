@@ -35,6 +35,24 @@ it("retains tail mass outside the grid and resolves tiny central pixels", () => 
   expect(tiny[0] / 2e-18).toBeCloseTo(0.6826894921370859 / Math.sqrt(2 * Math.PI), 12);
 });
 
+it("weights bars by lifetime, uniformly, by a power or by arctan", () => {
+  const long = { birth: 0, death: 2 };
+  const base = persistenceImage([long], { ...grid, weight: "uniform" });
+  const scaled = (image: Float64Array, of: Float64Array, factor: number) =>
+    image.forEach((v, i) => expect(v).toBeCloseTo(factor * of[i], 14));
+  scaled(persistenceImage([long], grid), base, 2);
+  scaled(persistenceImage([long], { ...grid, weight: "lifetime" }), base, 2);
+  scaled(persistenceImage([long], { ...grid, weight: { power: 3 } }), base, 8);
+  scaled(persistenceImage([long], { ...grid, weight: { arctan: 0.5 } }), base, Math.atan(1));
+  scaled(persistenceImage([long], { ...grid, weight: { arctan: 0.5, power: 2 } }), base, Math.atan(2));
+  // arctan levels off: a bar 1000x longer adds far less than 1000x the mass
+  const total = (death: number) => persistenceImage([{ birth: 0, death }], { ...grid, sigma: 1e-3, persistenceRange: [0, 5000], weight: { arctan: 1 } })
+    .reduce((sum, v) => sum + v, 0);
+  expect(total(2000) / total(2)).toBeLessThan(1.5);
+  for (const weight of [{ power: 0 }, { power: -1 }, { power: NaN }, { arctan: 0 }, { arctan: 1, power: Infinity }, "square", null])
+    expect(() => persistenceImage([], { ...grid, weight: weight as never })).toThrow(/weight/);
+});
+
 it("rejects invalid grids and bars before producing features", () => {
   for (const sigma of [0, -1, NaN, Infinity]) expect(() => persistenceImage([], { ...grid, sigma })).toThrow();
   for (const width of [0, -1, 1.5, Infinity, 2 ** 32]) expect(() => persistenceImage([], { ...grid, width })).toThrow();

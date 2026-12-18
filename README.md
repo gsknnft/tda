@@ -229,7 +229,11 @@ const features = persistenceImage(bars(pairs, 1), grid); // Float64Array(512)
 
 Following [Adams et al. (2017)](https://jmlr.org/papers/v18/16-337.html),
 each finite bar contributes a Gaussian at (birth, death − birth), weighted
-by its lifetime. `sigma` is the standard deviation in diagram units. Pixels
+by its lifetime. `weight` changes that: `"uniform"` counts every bar the same,
+`{ power: p }` uses lifetime^p, and `{ arctan: c, power?: p }` uses
+atan(c · lifetime^p), which levels off so one very long bar cannot drown the
+rest. Pick it once and keep it in the saved `grid` like the bounds. `sigma` is
+the standard deviation in diagram units. Pixels
 integrate Gaussian mass over rectangles. Mass beyond the bounds is cropped
 without renormalizing. Essential and zero-length bars contribute nothing.
 
