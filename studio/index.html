@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101519" />
+  <title>TDA Studio</title>
+  <link rel="manifest" href="/studio.webmanifest" />
+  <link rel="icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <!-- imports -->
+  <body>
+    <header>
+      <img src="/icon.svg" width="36" alt="" /><strong>TDA Studio</strong
+      ><span id="status" role="status">Starting worker…</span>
+      <button id="save" disabled>Export report ↓</button>
+    </header>
+    <div class="workspace">
+      <aside>
+        <h2>Image library</h2>
+        <button id="add" class="primary">＋ Import images</button>
+        <input
+          hidden
+          type="file"
+          id="files"
+          accept="image/png,image/webp,image/jpeg"
+          multiple
+        />
+        <p>Drop files anywhere. Select A or B to compare.</p>
+        <div id="library"></div>
+        <small
+          >Local storage · grayscale copies up to 320 px. Delete an import with
+          ×.</small
+        >
+      </aside>
+      <main>
+        <div role="alert" id="error"></div>
+        <div class="row">
+          <h1>Compare structure</h1>
+          <div class="group">
+            <button id="slice" aria-pressed="true">Cutoff</button
+            ><button id="original" aria-pressed="false">Grayscale</button>
+          </div>
+        </div>
+        <div class="pair">
+          <section>
+            <h2><b>A</b><span id="name0"></span></h2>
+            <canvas width="320" height="220" id="view0"></canvas>
+            <div id="stats0"></div>
+          </section>
+          <section>
+            <h2><b>B</b><span id="name1"></span></h2>
+            <canvas width="320" height="220" id="view1"></canvas>
+            <div id="stats1"></div>
+          </section>
+        </div>
+        <section class="timeline">
+          <div class="row">
+            <div class="group">
+              <button id="holes" aria-pressed="true">Holes</button
+              ><button id="regions" aria-pressed="false">Regions</button>
+            </div>
+            <button id="jump" disabled>Largest difference ↗</button>
+          </div>
+          <canvas
+            id="plot"
+            width="1024"
+            height="120"
+            aria-label="Feature counts across brightness levels"
+          ></canvas>
+          <div class="row">
+            <button id="play">▶ Play</button
+            ><input
+              id="cut"
+              type="range"
+              min="0"
+              max="255"
+              value="85"
+              aria-label="Brightness cutoff"
+            /><output id="value" for="cut"></output>
+          </div>
+          <p id="insight"></p>
+          <span id="legend" style="color: #c4a3ff"
+            >● Purple marks enclosed holes at this cutoff.</span
+          >
+        </section>
+        <details open>
+          <summary>Structural fingerprint · <span id="score"></span></summary>
+          <p>
+            Overlap of lifetime-weighted persistence images across all cutoffs.
+            A high score means similar feature lifetimes. It cannot tell where
+            those features are.
+          </p>
+          <p>
+            Dark pixels enter first. Regions join along shared edges. Holes are
+            enclosed gaps. Transparency is composited on white.
+          </p>
+        </details>
+      </main>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

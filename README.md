@@ -4,6 +4,33 @@ Topological data analysis for TypeScript and JavaScript. Zero dependencies.
 
 ### Interactive field guide
 
+### TDA Studio
+
+From this checkout run `pnpm studio` and open [TDA Studio](http://127.0.0.1:4188/).
+The app runs the worker from a fresh local tarball install. After the service
+worker finishes caching the app, it can run offline on the same origin.
+Use the browser's install command where available. Close all Studio windows
+and reopen after restarting the server to activate a newly cached version.
+
+Start with Caldera and Open rim at cutoff 85. Purple fills enclosed gaps.
+The opening lets the exterior reach one basin, leaving B with two holes
+instead of three. Play the sweep or jump to the first maximum absolute
+count difference for the selected feature. Switch to Regions to see merging.
+
+Drop two PNG, JPEG or WebP files (8 MiB each) to compare an original and
+an edit. One file replaces B. The library keeps grayscale copies locally in
+IndexedDB, scaled to fit 320 × 320 without upscaling, with alpha over white.
+The × button deletes a stored copy. Browser site-data clearing also removes them.
+
+The score compares finite bars in one dimension using continuous Dice overlap
+of two 20 × 20 lifetime-weighted persistence images (both axes 0–255, sigma 10).
+Two empty images have no score. Similarity ignores location and can change
+with image resolution or contrast. Use comparable inputs. JSON reports include
+names, dimensions, curves, fingerprints and bars (infinite death as `"Infinity"`),
+without the source pixels.
+
+### Packed worker check
+
 Run `pnpm demo:packed` for the [image-to-barcode consumer](http://127.0.0.1:4187/).
 It builds, packs and installs the tarball in a temporary project, exercises
 the installed Node worker, then serves only that installation's modules and

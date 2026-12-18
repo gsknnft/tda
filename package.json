@@ -36,6 +36,7 @@
   "scripts": {
     "demo": "pnpm run build && node demo/serve.mjs",
     "demo:packed": "pnpm run build && node scripts/test-package.mjs --browser",
+    "studio": "pnpm run build && node scripts/test-package.mjs --browser --studio",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "pnpm run clean && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
