@@ -1,5 +1,53 @@
 import { expect, test } from "vitest";
 import * as tda from "../src/index.ts";
+import { snapshot, restore } from "../studio/handoff.js";
+import { fillHoles } from "../studio/model.js";
+
+test("barcode preview preserves the pixels and cutoff without modifying the source", () => {
+  const grid = {
+    width: 5,
+    height: 3,
+    name: "Gems 🌊",
+    data: Uint8Array.of(
+      255,
+      0,
+      0,
+      0,
+      255,
+      255,
+      0,
+      180,
+      0,
+      255,
+      255,
+      0,
+      0,
+      0,
+      255,
+    ),
+  };
+  const original = grid.data.slice();
+  const incoming = restore(snapshot(grid, 108));
+  expect(incoming).toEqual({ grid, level: 108 });
+  const filled = fillHoles(incoming.grid, incoming.level);
+  expect(filled.count).toBe(1);
+  expect(incoming.grid.data).toEqual(original);
+  original[7] = 108;
+  expect(filled.grid.data).toEqual(original);
+  expect(restore(snapshot(filled.grid, 0)).grid).toEqual(filled.grid);
+  expect(fillHoles(grid, 255).count).toBe(0);
+  expect(() => restore(snapshot(grid, 256))).toThrow();
+  expect(() => restore(snapshot({ ...grid, width: 4 }, 108))).toThrow();
+});
+
+test("the filled preview has no surviving holes at the chosen cutoff", () => {
+  const grid = specimen("rim");
+  for (const level of [0, 30, 85, 129, 255]) {
+    const filled = fillHoles(grid, level);
+    const { pairs } = tda.cubicalPersistence(filled.grid, { connectivity: 4 });
+    expect(curves(pairs)[1][level]).toBe(0);
+  }
+});
 import {
   analyze,
   curves,

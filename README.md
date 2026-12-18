@@ -31,6 +31,14 @@ without the source pixels.
 
 ### Packed worker check
 
+In the barcode viewer, click the chart to scrub brightness. **Preview hole fill**
+opens Studio in another tab at the same cutoff, with the original in A and a
+temporary edit in B. Only enclosed background pixels are lowered to the cutoff.
+This can also fill intentional details such as the center of a letter O.
+Use **View barcode** on either side to inspect its feature lifetimes.
+Previews use the tab's session storage during navigation and are discarded on
+reload. They never enter the saved library. Each port has its own local library.
+
 Run `pnpm demo:packed` for the [image-to-barcode consumer](http://127.0.0.1:4187/).
 It builds, packs and installs the tarball in a temporary project, exercises
 the installed Node worker, then serves only that installation's modules and

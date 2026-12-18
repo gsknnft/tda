@@ -1,4 +1,6 @@
 import { wrapWorker } from "@gsknnft/tda";
+import { preview, receive } from "./handoff.js";
+import { fillHoles } from "./model.js";
 import {
   analyze,
   overlap,
@@ -12,6 +14,7 @@ const el = (id) => document.getElementById(id);
 const colors = ["#72d9ff", "#ffaf73"];
 const library = ["rim", "breach", "filled"].map(specimen);
 const selected = library.slice(0, 2);
+let previewPair;
 const results = new WeakMap();
 let dim = 1,
   raw = false,
@@ -184,6 +187,8 @@ function renderLibrary() {
 }
 
 async function refresh() {
+  el("preview").hidden =
+    !previewPair || selected.some((g, k) => g !== previewPair[k]);
   const token = ++version;
   stop();
   renderLibrary();
@@ -321,7 +326,37 @@ try {
     db = null;
     error(Error("Storage unavailable. Imports last for this session only."));
   }
+  const incoming = receive();
+  if (incoming) {
+    const { grid, level } = incoming;
+    const filled = fillHoles(grid, level);
+    selected[0] = grid;
+    selected[1] = filled.grid;
+    library.unshift(...selected);
+    el("cut").value = level;
+    el("preview").hidden = false;
+    el("preview").textContent = filled.count
+      ? "Temporary preview at cutoff " +
+        level +
+        ". B fills " +
+        filled.count +
+        (filled.count === 1 ? " enclosed hole." : " enclosed holes.") +
+        " Move the slider to inspect the edit at other cutoffs."
+      : "No holes at cutoff " +
+        level +
+        ". Both temporary images are identical.";
+    previewPair = selected.slice();
+  }
   await refresh();
+  for (const k of [0, 1])
+    el("barcode" + k).onclick = () => {
+      stop();
+      try {
+        preview("/barcode", selected[k], Number(el("cut").value));
+      } catch (e) {
+        error(e);
+      }
+    };
   el("add").onclick = () => el("files").click();
   el("files").onchange = (e) => {
     ingest([...e.target.files]).catch(error);

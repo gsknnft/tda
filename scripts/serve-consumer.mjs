@@ -29,21 +29,30 @@ export async function serveConsumer({ scratch, installed, root, version }) {
   );
   const studio = process.argv.includes("--studio");
   const port = studio ? 4188 : 4187;
-  const page = readFileSync(
-    join(root, studio ? "studio/index.html" : "demo/barcode.html"),
-    "utf8",
-  )
-    .replace(
-      "<!-- imports -->",
-      '<script type="importmap">' + JSON.stringify({ imports }) + "</script>",
-    )
-    .replace("PACKAGE_VERSION", version);
-  const assets = new Map();
-  if (studio) {
-    const hash = createHash("sha256").update(page);
+  const render = (file) =>
+    readFileSync(join(root, file), "utf8")
+      .replace(
+        "<!-- imports -->",
+        '<script type="importmap">' + JSON.stringify({ imports }) + "</script>",
+      )
+      .replace("PACKAGE_VERSION", version);
+  const barcode = render("demo/barcode.html");
+  const compare = render("studio/index.html");
+  const page = studio ? compare : barcode;
+  const html = "text/html; charset=utf-8";
+  const assets = new Map([
+    ["/barcode", { body: barcode, mime: html }],
+    ["/compare", { body: compare, mime: html }],
+  ]);
+  {
+    const hash = createHash("sha256")
+      .update(page)
+      .update(barcode)
+      .update(compare);
     for (const [name, mime] of Object.entries({
       "app.js": "text/javascript",
       "model.js": "text/javascript",
+      "handoff.js": "text/javascript",
       "style.css": "text/css",
       "icon.svg": "image/svg+xml",
       "studio.webmanifest": "application/manifest+json",

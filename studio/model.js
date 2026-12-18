@@ -32,6 +32,15 @@ export function overlap(a, b) {
   return mass ? (2 * dot) / mass : null;
 }
 
+// Lower only enclosed background pixels to the current cutoff. At that
+// level all bounded gaps disappear, while exterior pixels stay untouched.
+export function fillHoles(grid, level) {
+  const { mask, count } = enclosed(grid, level);
+  const data = grid.data.map((v, i) => (mask[i] === 2 ? level : v));
+  const { width, height } = grid;
+  return { count, grid: { width, height, data, name: "Filled at " + level } };
+}
+
 export const imageOptions = {
   birthRange: [0, 255],
   persistenceRange: [0, 255],
