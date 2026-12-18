@@ -147,7 +147,7 @@ describe("cubicalPersistence3d", () => {
         expect(multiset(deep), `seed ${seed} c${c3}`).toEqual(multiset(flat));
       }
     }
-  });
+  }, 30_000); // brute-force oracle: ~2.6 s alone, ~4.3 s with the full suite in parallel
 
   it("finds the void inside a hollow cube and the tunnel through a ring", () => {
     // 5^3 of 9 with a 3^3 shell of 0 around a center of 9: a sealed cavity.

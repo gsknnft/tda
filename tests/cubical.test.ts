@@ -145,7 +145,7 @@ describe("cubicalPersistence", () => {
         }
       }
     }
-  });
+  }, 30_000); // brute-force oracle: ~2.6 s alone, ~4.3 s with the full suite in parallel
 
   const ring = [
     [9, 9, 9, 9, 9],
