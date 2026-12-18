@@ -1,5 +1,5 @@
 import { naturalClusters } from "./clusters.js";
-import { embeddingDistances } from "./distance.js";
+import { DistanceMatrix, embeddingDistances, type PackedDistanceMatrix } from "./distance.js";
 import { cubicalPersistence, type CubicalBars } from "./cubical.js";
 import { cubicalPersistence3d } from "./cubical3d.js";
 import { bottleneck, wasserstein } from "./matching.js";
@@ -8,8 +8,19 @@ import { ripsPersistence } from "./rips.js";
 import { detectRegimeChanges, periodicity } from "./timeseries.js";
 
 /**
- * What can run off the main thread. Inputs must survive structured clone, so a point cloud or
- * a square matrix (`number[][]`), not a DistanceMatrix instance.
+ * A DistanceMatrix on its way to the worker. `wrapWorker` packs DistanceMatrix inputs into this
+ * and transfers the buffer; the worker rebuilds (and re-validates) the matrix before the call.
+ */
+export interface PackedDistanceMatrixArg extends PackedDistanceMatrix {
+  tda: "DistanceMatrix";
+}
+
+const isPackedArg = (value: unknown): value is PackedDistanceMatrixArg =>
+  typeof value === "object" && value !== null && (value as { tda?: unknown }).tda === "DistanceMatrix";
+
+/**
+ * What can run off the main thread. Inputs must survive structured clone: point clouds, grids
+ * and series as plain arrays. A DistanceMatrix goes through `wrapWorker`, which packs it.
  */
 export const workerFunctions = {
   persistenceImage,
@@ -42,7 +53,7 @@ export function handleRequest(request: WorkerRequest): { response: WorkerRespons
   try {
     if (!Object.hasOwn(workerFunctions, fn)) throw new Error(`unknown function: ${String(fn)}`);
     const run = workerFunctions[fn] as (...a: unknown[]) => unknown;
-    const value = run(...args);
+    const value = run(...args.map(arg => (isPackedArg(arg) ? DistanceMatrix.fromPacked(arg) : arg)));
     if (fn === "persistenceImage") {
       return { response: { id, ok: true, value }, transfer: [(value as Float64Array).buffer] };
     }

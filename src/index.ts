@@ -1,6 +1,6 @@
 export {
   DistanceMatrix, chebyshev, circularDistance, embeddingDistances, euclidean, manhattan, phaseDistances, similarityToDistance,
-  type Metric,
+  type Metric, type PackedDistanceMatrix,
 } from "./distance.js";
 export { ripsPersistence, type PersistencePair, type RipsOptions, type RipsResult } from "./rips.js";
 export {
@@ -21,4 +21,5 @@ export {
 } from "./cubical.js";
 export { cubicalPersistence3d, type Cubical3dOptions, type Cubical3dResult, type Volume } from "./cubical3d.js";
 export { wrapWorker, type TdaWorker, type WorkerLike } from "./client.js";
-export { handleRequest, workerFunctions, type WorkerFunction, type WorkerRequest, type WorkerResponse } from "./worker-core.js";
+export {
+  handleRequest, workerFunctions, type PackedDistanceMatrixArg, type WorkerFunction, type WorkerRequest, type WorkerResponse } from "./worker-core.js";

@@ -1,15 +1,17 @@
 import type { NaturalClusters } from "./clusters.js";
+import { DistanceMatrix } from "./distance.js";
 import { cubicalPairs, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid } from "./cubical.js";
 import type { Cubical3dOptions, Cubical3dResult, Volume } from "./cubical3d.js";
 import type { Bar } from "./diagram.js";
 import type { PersistenceImageOptions } from "./persistence-image.js";
 import type { RipsOptions, RipsResult } from "./rips.js";
 import type { PeriodicityOptions, PeriodicityResult, RegimeOptions, RegimeResult } from "./timeseries.js";
-import type { WorkerFunction, WorkerResponse } from "./worker-core.js";
+import type { PackedDistanceMatrixArg, WorkerFunction, WorkerResponse } from "./worker-core.js";
 
 /** A Web Worker or a Node worker_threads Worker running `@gsknnft/tda/worker`. */
 export interface WorkerLike {
-  postMessage(message: unknown): void;
+  /** Both Web Workers and Node workers take a transfer list as the second argument. */
+  postMessage(message: unknown, transfer?: ArrayBuffer[]): void;
   terminate(): unknown;
   addEventListener?(type: "message", handler: (event: { data: unknown }) => void): void;
   on?(event: "message", handler: (data: unknown) => void): void;
@@ -17,12 +19,15 @@ export interface WorkerLike {
 
 type Points = number[][];
 
-/** The same functions as the package, run on the worker. Inputs are copied (structured clone). */
+/**
+ * The same functions as the package, run on the worker. Inputs are copied (structured clone);
+ * a DistanceMatrix is sent as one packed copy whose buffer is transferred, never re-measured.
+ */
 export interface TdaWorker {
-  ripsPersistence(input: Points, options?: RipsOptions): Promise<RipsResult>;
+  ripsPersistence(input: Points | DistanceMatrix, options?: RipsOptions): Promise<RipsResult>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
   cubicalPersistence3d(input: Volume, options?: Cubical3dOptions): Promise<Cubical3dResult>;
-  naturalClusters(input: Points, factor?: number): Promise<NaturalClusters>;
+  naturalClusters(input: Points | DistanceMatrix, factor?: number): Promise<NaturalClusters>;
   embeddingClusters(vectors: Points, factor?: number): Promise<NaturalClusters>;
   periodicity(series: number[], options?: PeriodicityOptions): Promise<PeriodicityResult>;
   detectRegimeChanges(series: number[], options: RegimeOptions): Promise<RegimeResult>;
@@ -66,21 +71,29 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
   }
   else throw new Error("worker must support addEventListener('message') or on('message')");
 
-  const call = (fn: WorkerFunction, args: unknown[]) =>
+  const call = (fn: WorkerFunction, args: unknown[], transfer: ArrayBuffer[] = []) =>
     new Promise<unknown>((resolve, reject) => {
       if (failure) return reject(failure);
       const id = nextId++;
       pending.set(id, { resolve, reject });
       try {
-        worker.postMessage({ id, fn, args });
+        worker.postMessage({ id, fn, args }, transfer);
       } catch (error) {
         pending.delete(id);
         reject(error);
       }
     });
 
+  // A DistanceMatrix is packed into a fresh copy, so transferring that copy's buffer never
+  // detaches anything the caller holds.
+  const callWithInput = (fn: WorkerFunction, input: unknown, rest: unknown[]) => {
+    if (!(input instanceof DistanceMatrix)) return call(fn, [input, ...rest]);
+    const packed: PackedDistanceMatrixArg = { tda: "DistanceMatrix", ...input.toPacked() };
+    return call(fn, [packed, ...rest], [packed.distances.buffer as ArrayBuffer]);
+  };
+
   return {
-    ripsPersistence: (input, options) => call("ripsPersistence", [input, options]) as Promise<RipsResult>,
+    ripsPersistence: (input, options) => callWithInput("ripsPersistence", input, [options]) as Promise<RipsResult>,
     async cubicalPersistence(input, options) {
       const { bars, width, height } = (await call("cubicalPersistence", [input, options])) as {
         bars: CubicalBars;
@@ -115,7 +128,7 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
         },
       };
     },
-    naturalClusters: (input, factor) => call("naturalClusters", [input, factor]) as Promise<NaturalClusters>,
+    naturalClusters: (input, factor) => callWithInput("naturalClusters", input, [factor]) as Promise<NaturalClusters>,
     embeddingClusters: (vectors, factor) => call("embeddingClusters", [vectors, factor]) as Promise<NaturalClusters>,
     periodicity: (series, options) => call("periodicity", [series, options]) as Promise<PeriodicityResult>,
     detectRegimeChanges: (series, options) => call("detectRegimeChanges", [series, options]) as Promise<RegimeResult>,

@@ -129,6 +129,7 @@ import { DistanceMatrix, manhattan, phaseDistances, similarityToDistance } from 
 DistanceMatrix.fromPoints(points, manhattan);
 DistanceMatrix.fromSquare(myMatrix);          // validated: symmetric, zero diagonal, finite
 DistanceMatrix.fromFunction(n, (i, j) => d(i, j));
+DistanceMatrix.fromPacked({ size: n, distances }); // Float64Array: strict upper triangle, row by row
 phaseDistances(phases);                       // arc distance between angles
 similarityToDistance(correlations);           // correlation in [-1, 1] to chord distance
 ```
@@ -307,7 +308,7 @@ The worker can run these functions: `ripsPersistence`, `cubicalPersistence`, `cu
 - `persistenceImage(items, grid)` transfers its result buffer back to the caller.
 - `embeddingClusters(vectors, factor)` runs `naturalClusters(embeddingDistances(vectors), factor)` inside the worker.
 - Worker errors, message decoding failures and Node exits reject pending and future calls. Create a fresh worker and wrapper to restart. In browsers call the wrapper's `terminate()` because direct termination has no exit event.
-- **Inputs** are copied into the worker. For a distance matrix, pass point clouds or a plain `number[][]`, not a `DistanceMatrix` instance.
+- **Inputs** are copied into the worker. `ripsPersistence` and `naturalClusters` also take a `DistanceMatrix`: the wrapper sends one packed copy of it and transfers that copy's buffer, so your matrix stays usable. A plain `number[][]` is always read as a point cloud, never as a distance matrix.
 - **Cubical results** come back as transferred typed arrays, so there's no copy.
 - **Errors** reject the promise.
 - **On a main thread,** importing `@gsknnft/tda/worker` does nothing.

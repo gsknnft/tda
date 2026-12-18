@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `wrapWorker`: `ripsPersistence` and `naturalClusters` take a `DistanceMatrix`. The wrapper sends one packed copy and transfers its buffer; the worker re-validates it. Before this, a distance matrix could not reach the worker: a plain `number[][]` (which the README suggested) is read as a point cloud.
+- `DistanceMatrix.toPacked()` and `DistanceMatrix.fromPacked({ size, distances })`: the strict upper triangle as one `Float64Array`, for storage or transfer.
+
 ## 0.1.0
 
 First release.

@@ -55,6 +55,19 @@ function validateSquare(rows: ArrayLike<ArrayLike<number>>, tolerance: number, d
 }
 
 /**
+ * A DistanceMatrix as plain data: `size` points and the strict upper triangle, row by row
+ * (d(0,1), d(0,2), ..., d(0,n-1), d(1,2), ...), so `distances.length === size * (size - 1) / 2`.
+ * Survives structured clone, and its buffer can be transferred to a worker.
+ */
+export interface PackedDistanceMatrix {
+  size: number;
+  distances: Float64Array;
+}
+
+const isFloat64Array = (value: unknown): value is Float64Array =>
+  Object.prototype.toString.call(value) === "[object Float64Array]"; // works across realms
+
+/**
  * Symmetric distance matrix with a zero diagonal, stored as its strict upper triangle.
  * Construction validates every entry: finite, non-negative, symmetric.
  */
@@ -105,6 +118,29 @@ export class DistanceMatrix {
   static fromSquare(rows: ArrayLike<ArrayLike<number>>, tolerance = 1e-9): DistanceMatrix {
     validateSquare(rows, tolerance, 0);
     return DistanceMatrix.fromFunction(rows.length, (i, j) => rows[i][j]);
+  }
+
+  /**
+   * From packed data (see PackedDistanceMatrix). Every entry is checked: finite, non-negative.
+   * The matrix keeps the given array without copying it, so do not modify it afterwards.
+   */
+  static fromPacked(packed: PackedDistanceMatrix): DistanceMatrix {
+    const { size, distances } = packed ?? ({} as PackedDistanceMatrix);
+    if (!Number.isInteger(size) || size < 0) throw new Error("size must be a non-negative integer");
+    if (!isFloat64Array(distances)) throw new Error("distances must be a Float64Array");
+    const expected = (size * (size - 1)) / 2;
+    if (distances.length !== expected)
+      throw new Error(`distances has ${distances.length} entries, expected ${expected} for ${size} points`);
+    for (let k = 0; k < expected; k++) {
+      const v = distances[k];
+      if (!Number.isFinite(v) || v < 0) throw new Error(`packed distance ${k} = ${v} must be finite and non-negative`);
+    }
+    return new DistanceMatrix(size, distances);
+  }
+
+  /** A copy as packed data, e.g. to send to a worker (see PackedDistanceMatrix). */
+  toPacked(): PackedDistanceMatrix {
+    return { size: this.size, distances: this.data.slice() };
   }
 
   get(i: number, j: number): number {
