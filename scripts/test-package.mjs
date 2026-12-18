@@ -95,8 +95,28 @@ try {
   writeFileSync(join(scratch, "probe.cjs"), `for (const s of ${JSON.stringify(forRequire)}) require(s);`);
   execFileSync(process.execPath, ["probe.mjs"], { cwd: scratch, stdio: "inherit" });
   execFileSync(process.execPath, ["probe.cjs"], { cwd: scratch, stdio: "inherit" });
+  writeFileSync(join(scratch, "worker-probe.mjs"), `
+    import assert from "node:assert/strict";
+    import { Worker } from "node:worker_threads";
+    import { wrapWorker } from "@gsknnft/tda";
+    const client = wrapWorker(new Worker(new URL(import.meta.resolve("@gsknnft/tda/worker"))));
+    try {
+      const result = await client.cubicalPersistence({ width: 3, height: 3, data: Uint8Array.of(0,0,0,0,255,0,0,0,0) });
+      assert.ok(result.bars.birth instanceof Float64Array);
+      assert.ok(result.pairs.some(p => p.dim === 1 && p.birth === 0 && p.death === 255));
+      await assert.rejects(client.cubicalPersistence([[NaN]]), /finite/);
+      assert.equal((await client.persistenceImage(result.pairs, {
+        birthRange: [0, 255], persistenceRange: [0, 255], sigma: 10
+      })).length, 400);
+    } finally { client.terminate(); }
+  `);
+  execFileSync(process.execPath, ["worker-probe.mjs"], { cwd: scratch, stdio: "inherit", timeout: 15000 });
 
   console.log(`package ok: ${pkg.name}@${pkg.version}, ${files.length} files, ${forImport.length} import + ${forRequire.length} require entry points`);
+  if (process.argv.includes("--browser")) {
+    const { serveConsumer } = await import("./serve-consumer.mjs");
+    await serveConsumer({ scratch, installed, root, version: manifest.version });
+  }
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

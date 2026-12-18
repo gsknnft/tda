@@ -4,6 +4,14 @@ Topological data analysis for TypeScript and JavaScript. Zero dependencies.
 
 ### Interactive field guide
 
+Run `pnpm demo:packed` for the [image-to-barcode consumer](http://127.0.0.1:4187/).
+It builds, packs and installs the tarball in a temporary project, exercises
+the installed Node worker, then serves only that installation's modules and
+the consumer page. In a browser, look for **PASS · packed module worker**.
+The page checks a known hole, typed arrays, invalid input and a subsequent
+successful request on the same module worker. Adjust the cutoff or open a
+local PNG, JPEG or WebP. Use Ctrl+C to stop the server.
+
 From a source checkout with development dependencies installed, run `pnpm demo`
 and open [the local demo](http://127.0.0.1:4179/). Raise the water from 37 to
 44 to see four lakes merge into one. Switch to Image to see regions join while
