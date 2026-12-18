@@ -1,6 +1,6 @@
 {
   "name": "@gsknnft/tda",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "gsknnft",
   "description": "Topological data analysis for TypeScript: exact Vietoris-Rips persistent homology (H0, H1, H2), diagram distances, landscapes, periodicity and regime-change detection. Zero dependencies.",
   "license": "MIT",
