@@ -1,5 +1,5 @@
 import { sortedOrder } from "./cubical.js";
-import { DistanceMatrix } from "./distance.js";
+import { DistanceMatrix, euclidean, validatePoints } from "./distance.js";
 
 /** One bar of a persistence diagram. An essential class has death = Infinity. */
 export interface PersistencePair {
@@ -21,6 +21,8 @@ export interface RipsOptions {
   keepZeroPersistence?: boolean;
   /** Refuse to enumerate more than this many triangles (maxDim 2) or heap entries (default 20,000,000). */
   maxSimplices?: number;
+  /** Refuse H1/H2 before building a quadratic matrix above this many unordered pairs. */
+  maxPairs?: number;
 }
 
 export interface RipsResult {
@@ -30,6 +32,39 @@ export interface RipsResult {
   maxDim: number;
   /** Work done: edges in the filtration, columns reduced per dimension, and how many paired instantly. */
   stats: { vertices: number; edges: number; columns: number[]; apparentPairs: number[] };
+}
+
+// Prim's forest and Kruskal's filtration have the same multiset of merge
+// weights, even on ties. Each unordered pair is measured exactly once.
+function componentsOnly(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, options: RipsOptions): RipsResult {
+  const n = input instanceof DistanceMatrix ? input.size : input.length;
+  if (!(input instanceof DistanceMatrix)) validatePoints(input);
+  const limit = options.threshold ?? Infinity;
+  const nearest = new Float64Array(n).fill(Infinity);
+  const pairs: PersistencePair[] = [];
+  let diameter = 0, edges = 0;
+  for (let step = 0, next = 0; step < n; step++) {
+    const v = next, death = nearest[v];
+    if (death > 0 || options.keepZeroPersistence) pairs.push({ dim: 0, birth: 0, death: death || 0 });
+    nearest[v] = -1;
+    next = -1;
+    for (let j = 0; j < n; j++) {
+      if (nearest[j] < 0) continue;
+      const d = input instanceof DistanceMatrix ? input.get(v, j) : euclidean(input[v], input[j]);
+      if (!Number.isFinite(d)) throw new Error("distance must be finite");
+      diameter = Math.max(diameter, d);
+      if (d <= limit) {
+        edges++;
+        if (d < nearest[j]) nearest[j] = d;
+      }
+      if (next < 0 || nearest[j] < nearest[next]) next = j;
+    }
+  }
+  pairs.sort((a, b) => a.death - b.death);
+  return {
+    pairs, threshold: options.threshold ?? diameter, maxDim: 0,
+    stats: { vertices: n, edges, columns: [], apparentPairs: [] },
+  };
 }
 
 /** C(n, k) for k <= 4 (all the combinatorial number system needs up to tetrahedra). */
@@ -65,9 +100,10 @@ class CofaceHeap {
   size = 0;
   constructor(private readonly limit: number) {}
   push(key: number, diam: number) {
+    if (this.size >= this.limit) throw new Error(`more than ${this.limit} coface entries: lower threshold or maxDim, or raise maxSimplices`);
     if (this.size === this.keys.length) {
-      if (this.size >= this.limit) throw new Error(`more than ${this.limit} coface entries: lower threshold or maxDim, or raise maxSimplices`);
-      const k = new Float64Array(this.size * 2), d = new Float64Array(this.size * 2);
+      const capacity = Math.min(this.limit, this.size * 2);
+      const k = new Float64Array(capacity), d = new Float64Array(capacity);
       k.set(this.keys); d.set(this.diams);
       this.keys = k; this.diams = d;
     }
@@ -112,22 +148,29 @@ interface Owner { simplex: Simplex; extra: Simplex[] }
 /**
  * Vietoris-Rips persistent homology over Z/2 in dimensions 0..maxDim (at most 2).
  *
- * The Ripser algorithm (Bauer 2021): H0 by union-find over the sorted edges; higher
+ * H0 alone uses Prim's algorithm. For higher dimensions the Ripser algorithm
+ * (Bauer 2021) computes H0 by union-find over the sorted edges and higher
  * dimensions by reducing the coboundary matrix in reverse filtration order, with cofaces
  * enumerated implicitly from vertex indices, apparent pairs taken without any reduction,
  * clearing of columns already known to vanish, and only the reduction matrix stored. Exact
  * for any finite metric: input is a point cloud (Euclidean) or a DistanceMatrix.
  */
 export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, options: RipsOptions = {}): RipsResult {
-  const dm = input instanceof DistanceMatrix ? input : DistanceMatrix.fromPoints(input);
-  const n = dm.size;
+  const n = input instanceof DistanceMatrix ? input.size : input.length;
   const maxDim = options.maxDim ?? 1;
   if (![0, 1, 2].includes(maxDim)) throw new Error("maxDim must be 0, 1 or 2");
   if (maxDim >= 2 && n > 15_000) throw new Error("maxDim 2 supports at most 15,000 points");
-  const threshold = options.threshold ?? (maxDim === 0 ? dm.diameter() : dm.enclosingRadius());
-  if (!(threshold >= 0)) throw new Error("threshold must be a non-negative number");
+  if (options.threshold !== undefined && !(typeof options.threshold === "number" && options.threshold >= 0))
+    throw new Error("threshold must be a non-negative number");
   const keepZero = options.keepZeroPersistence ?? false;
   const budget = options.maxSimplices ?? 20_000_000;
+  if (!Number.isSafeInteger(budget) || budget < 1) throw new Error("maxSimplices must be a positive safe integer");
+  if (maxDim === 0) return componentsOnly(input, options);
+  const maxPairs = options.maxPairs ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isSafeInteger(maxPairs) || maxPairs < 0) throw new Error("maxPairs must be a non-negative safe integer");
+  if (n * (n - 1) / 2 > maxPairs) throw new Error("Rips exceeds maxPairs, use landmarks or a smaller cloud");
+  const dm = input instanceof DistanceMatrix ? input : DistanceMatrix.fromPoints(input);
+  const threshold = options.threshold ?? dm.enclosingRadius();
   const pairs: PersistencePair[] = [];
   const add = (dim: number, birth: number, death: number) => {
     if (keepZero || death > birth) pairs.push({ dim, birth, death });
@@ -142,6 +185,7 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   // Descending combinatorial index plus a stable diameter sort preserves ties.
   let edgeCount = 0;
   for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) if (dist(i, j) <= threshold) edgeCount++;
+  if (edgeCount > 0xffffffff) throw new Error("too many edges for 32-bit indices");
   const high = new Uint32Array(edgeCount), low = new Uint32Array(edgeCount);
   const diameter = new Float64Array(edgeCount);
   let pos = 0;

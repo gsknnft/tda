@@ -49,8 +49,11 @@ export type WorkerResponse =
 
 /** Run one request. Cubical results travel as typed arrays, whose buffers are transferred. */
 export function handleRequest(request: WorkerRequest): { response: WorkerResponse; transfer: ArrayBufferLike[] } {
+  if (!Number.isSafeInteger(request?.id))
+    return { response: { id: -1, ok: false, error: "invalid worker request id" }, transfer: [] };
   const { id, fn, args } = request;
   try {
+    if (typeof fn !== "string" || !Array.isArray(args)) throw new Error("invalid worker request");
     if (!Object.hasOwn(workerFunctions, fn)) throw new Error(`unknown function: ${String(fn)}`);
     const run = workerFunctions[fn] as (...a: unknown[]) => unknown;
     const value = run(...args.map(arg => (isPackedArg(arg) ? DistanceMatrix.fromPacked(arg) : arg)));

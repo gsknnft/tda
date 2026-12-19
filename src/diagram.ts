@@ -28,7 +28,14 @@ export function bettiCurve(pairs: readonly PersistencePair[], dim: number, grid:
 /** `steps` evenly spaced scales over [from, to], inclusive. */
 export function linspace(from: number, to: number, steps: number): number[] {
   if (!Number.isInteger(steps) || steps < 2) throw new Error("steps must be an integer >= 2");
-  return Array.from({ length: steps }, (_, i) => from + ((to - from) * i) / (steps - 1));
+  if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error("linspace bounds must be finite");
+  const span = to - from;
+  return Array.from({ length: steps }, (_, i) => {
+    if (!i) return from;
+    if (i === steps - 1) return to;
+    const t = i / (steps - 1);
+    return Number.isFinite(span) ? from + span * t : from * (1 - t) + to * t;
+  });
 }
 
 /** Longest finite bar, or null when there is none. */
@@ -52,12 +59,25 @@ export function totalPersistence(items: readonly Bar[], p = 1): number {
  */
 export function persistentEntropy(items: readonly Bar[]): { entropy: number; normalized: number; count: number } {
   const lifetimes = items.filter((b) => Number.isFinite(b.death) && b.death > b.birth).map(lifetime);
-  const total = lifetimes.reduce((a, b) => a + b, 0);
+  let total = lifetimes.reduce((a, b) => a + b, 0);
+  if (!Number.isFinite(total)) {
+    let scale = 0;
+    for (const b of items) if (Number.isFinite(b.death) && b.death > b.birth)
+      scale = Math.max(scale, Math.abs(b.birth), Math.abs(b.death));
+    total = 0;
+    let i = 0;
+    for (const b of items) if (Number.isFinite(b.death) && b.death > b.birth) {
+      const span = b.death - b.birth;
+      const value = Number.isFinite(span) ? span / scale : b.death / scale - b.birth / scale;
+      lifetimes[i++] = value;
+      total += value;
+    }
+  }
   if (lifetimes.length === 0 || total === 0) return { entropy: 0, normalized: 0, count: lifetimes.length };
   let h = 0;
   for (const l of lifetimes) {
     const p = l / total;
-    h -= p * Math.log2(p);
+    if (p > 0) h -= p * Math.log2(p);
   }
   return { entropy: h, normalized: lifetimes.length > 1 ? h / Math.log2(lifetimes.length) : 0, count: lifetimes.length };
 }

@@ -105,6 +105,26 @@ function axisMass(edges: Float64Array, center: number, sigma: number, out: Float
   }
 }
 
+// An 8-bit filtration has at most 256 distinct centers per axis. Cache only
+// those exact values, per call. Each axis retains at most 256 KiB of doubles.
+function axisLookup(edges: Float64Array, sigma: number, count: number) {
+  const size = edges.length - 1;
+  const scratch = new Float64Array(size);
+  const cache = count >= 64 && size <= 128 ? new Array<Float64Array | undefined>(256) : undefined;
+  return (center: number) => {
+    if (cache && Number.isInteger(center) && center >= 0 && center < 256) {
+      const cached = cache[center];
+      if (cached) return cached;
+      const values = new Float64Array(size);
+      axisMass(edges, center, sigma, values);
+      cache[center] = values;
+      return values;
+    }
+    axisMass(edges, center, sigma, scratch);
+    return scratch;
+  };
+}
+
 /**
  * Persistence image of a single dimension, lifetime-weighted unless `weight` says otherwise. Pixel (x,y)
  * lives at y * width + x, increasing from low birth and low persistence.
@@ -118,7 +138,7 @@ export function persistenceImage(items: readonly Bar[], options: PersistenceImag
     throw new Error("image dimensions must be positive integers with at most 2^24 pixels");
   const weigh = weighting(options.weight);
   const xs = edges(options.birthRange, width), ys = edges(options.persistenceRange, height);
-  const dx = new Float64Array(width), dy = new Float64Array(height);
+  const birthMass = axisLookup(xs, sigma, items.length), lifetimeMass = axisLookup(ys, sigma, items.length);
   const pixels = new Float64Array(width * height);
   for (const { birth, death } of items) {
     if (!Number.isFinite(birth) || typeof death !== "number" || death < birth ||
@@ -127,13 +147,13 @@ export function persistenceImage(items: readonly Bar[], options: PersistenceImag
     const lifetime = death - birth;
     const weight = weigh(lifetime);
     if (!Number.isFinite(weight)) throw new Error("bar weight is not finite");
-    axisMass(xs, birth, sigma, dx);
-    axisMass(ys, lifetime, sigma, dy);
+    const dx = birthMass(birth), dy = lifetimeMass(lifetime);
     for (let y = 0; y < height; y++) {
       const scale = weight * dy[y];
       if (!scale) continue;
       for (let x = 0; x < width; x++) pixels[y * width + x] += scale * dx[x];
     }
   }
+  for (const pixel of pixels) if (!Number.isFinite(pixel)) throw new Error("persistence image overflow");
   return pixels;
 }

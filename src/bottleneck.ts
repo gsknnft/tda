@@ -32,9 +32,15 @@ class Grid {
     return cb * 4194304 + cd; // cb, cd < 2^22 by construction of `cell`
   }
 
+  // Center queries on the same cell used for insertion. Computing x+r
+  // in the original coordinates can overflow even with a finite radius.
+  private bin(x: number, origin: number) {
+    return this.cell === Infinity ? 0 : Math.floor((x - origin) / this.cell);
+  }
+
   insert(i: number) {
     const p = this.pts[i];
-    const k = this.key(Math.floor((p.b - this.ob) / this.cell), Math.floor((p.d - this.od) / this.cell));
+    const k = this.key(this.bin(p.b, this.ob), this.bin(p.d, this.od));
     const list = this.cells.get(k);
     if (list) list.push(i);
     else this.cells.set(k, [i]);
@@ -42,8 +48,8 @@ class Grid {
 
   /** Remove and return a point within r of q that passes `ok`, or -1. Points failing `ok` are dropped. */
   take(q: Point, r: number, ok: (i: number) => boolean): number {
-    const b0 = Math.floor((q.b - r - this.ob) / this.cell), b1 = Math.floor((q.b + r - this.ob) / this.cell);
-    const d0 = Math.floor((q.d - r - this.od) / this.cell), d1 = Math.floor((q.d + r - this.od) / this.cell);
+    const b = this.bin(q.b, this.ob), d = this.bin(q.d, this.od);
+    const b0 = b - 1, b1 = b + 1, d0 = d - 1, d1 = d + 1;
     for (let cb = Math.max(0, b0); cb <= b1; cb++) {
       for (let cd = Math.max(0, d0); cd <= d1; cd++) {
         const list = this.cells.get(this.key(cb, cd));
@@ -64,8 +70,8 @@ class Grid {
 
   /** Is any point within r of q? (No removal.) */
   any(q: Point, r: number): boolean {
-    const b0 = Math.floor((q.b - r - this.ob) / this.cell), b1 = Math.floor((q.b + r - this.ob) / this.cell);
-    const d0 = Math.floor((q.d - r - this.od) / this.cell), d1 = Math.floor((q.d + r - this.od) / this.cell);
+    const b = this.bin(q.b, this.ob), d = this.bin(q.d, this.od);
+    const b0 = b - 1, b1 = b + 1, d0 = d - 1, d1 = d + 1;
     for (let cb = Math.max(0, b0); cb <= b1; cb++) {
       for (let cd = Math.max(0, d0); cd <= d1; cd++) {
         const list = this.cells.get(this.key(cb, cd));
@@ -157,7 +163,7 @@ class Matcher {
 
   grid(pts: Point[], r: number): Grid {
     // Cells no smaller than r (so a query touches <= 3 x 3 cells) and few enough to keep keys exact.
-    const cell = Math.max(r, this.span / 2097152, Number.MIN_VALUE);
+    const cell = Math.max(r * (1 + 1e-8), this.span / 2097152, Number.MIN_VALUE);
     return new Grid(pts, cell, this.ob, this.od);
   }
 
@@ -320,7 +326,8 @@ const fromBits = (b: bigint): number => { bitsView[0] = b; return bits[0]; };
 
 /** Exact bottleneck distance between finite diagrams. */
 export function finiteBottleneck(a: readonly { birth: number; death: number }[], b: readonly { birth: number; death: number }[]): number {
-  const toPoint = (x: { birth: number; death: number }): Point => ({ b: x.birth, d: x.death, h: (x.death - x.birth) / 2 });
+  const toPoint = (x: { birth: number; death: number }): Point => ({ b: x.birth, d: x.death,
+    h: Number.isFinite(x.death - x.birth) ? (x.death - x.birth) / 2 : x.death / 2 - x.birth / 2 });
   const A = a.map(toPoint), B = b.map(toPoint);
   if (A.length + B.length === 0) return 0;
   const M = new Matcher(A, B);

@@ -151,19 +151,19 @@ export function cubicalPersistence3d(input: Volume, options: Cubical3dOptions = 
   const connectivity = options.connectivity ?? 6;
   if (connectivity !== 6 && connectivity !== 26) throw new Error("connectivity must be 6 or 26");
   for (const [name, size] of [["width", w], ["height", h], ["depth", d]] as const) {
-    if (!Number.isInteger(size) || size < 0) throw new Error(`${name} must be a non-negative integer`);
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${name} must be a non-negative integer`);
   }
   const n = w * h * d;
   if (data.length !== n) throw new Error(`data has ${data.length} values, expected width x height x depth = ${n}`);
   if (n > 0x3ffffff) throw new Error("volumes are limited to 2^26 voxels");
+  const minPersistence = options.minPersistence ?? 0;
+  if (!Number.isFinite(minPersistence) || minPersistence < 0) throw new Error("minPersistence must be a finite number >= 0");
   const v = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const x = data[i];
     if (!Number.isFinite(x)) throw new Error(`voxel ${i} is not finite`);
     v[i] = x === 0 ? 0 : x; // fold -0 into 0
   }
-  const minPersistence = options.minPersistence ?? 0;
-  if (!(minPersistence >= 0) || !Number.isFinite(minPersistence)) throw new Error("minPersistence must be a finite number >= 0");
   const keepZero = (options.keepZeroPersistence ?? false) && minPersistence === 0;
   const out = new BarBuffer(Math.max(16, Math.min(2 * n, 1 << 16)));
   if (n === 0) return result(out.finish(), w, h, d);

@@ -80,16 +80,18 @@ export function finiteWassersteinCost(
   a: readonly { birth: number; death: number }[],
   b: readonly { birth: number; death: number }[],
   p: number,
+  scale = 1,
 ): number {
-  const toPoint = (x: { birth: number; death: number }): Point => ({ b: x.birth, d: x.death, h: (x.death - x.birth) / 2 });
+  const toPoint = (x: { birth: number; death: number }): Point => ({ b: x.birth, d: x.death,
+    h: Number.isFinite(x.death - x.birth) ? (x.death - x.birth) / 2 : x.death / 2 - x.birth / 2 });
   const A = a.map(toPoint), B = b.map(toPoint);
   const m = A.length, k = B.length;
-  const dA = A.map((x) => x.h ** p), eB = B.map((x) => x.h ** p);
+  const dA = A.map((x) => (x.h / scale) ** p), eB = B.map((x) => (x.h / scale) ** p);
   let sumE = 0;
   for (const e of eB) sumE += e;
   if (m === 0) return sumE;
   if (k === 0) return dA.reduce((s, x) => s + x, 0);
-  const cost = (x: Point, y: Point) => Math.max(Math.abs(x.b - y.b), Math.abs(x.d - y.d)) ** p;
+  const cost = (x: Point, y: Point) => (Math.max(Math.abs(x.b - y.b), Math.abs(x.d - y.d)) / scale) ** p;
 
   // ---- candidate pairs: w < d + e. The point with the larger h searches; ties go to A.
   const reach = 2 ** (1 / p) * (1 + 1e-12);

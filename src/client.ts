@@ -43,14 +43,19 @@ export interface TdaWorker {
 }
 
 /** Wrap a worker running `@gsknnft/tda/worker` in a promise API. */
-export function wrapWorker(worker: WorkerLike): TdaWorker {
+export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } = {}): TdaWorker {
+  const maxPending = options.maxPending ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isSafeInteger(maxPending) || maxPending < 1) throw new Error("maxPending must be a positive safe integer");
   let nextId = 1;
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   const receive = (data: unknown) => {
     const message = data as WorkerResponse;
+    if (!Number.isSafeInteger(message?.id)) return unreadable();
     const call = pending.get(message.id);
     if (!call) return;
     pending.delete(message.id);
+    if (typeof message.ok !== "boolean" || (message.ok ? !("value" in message) : typeof message.error !== "string"))
+      return call.reject(new Error("malformed worker response"));
     if (message.ok) call.resolve(message.value);
     else call.reject(new Error(message.error));
   };
@@ -78,6 +83,7 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
   const call = (fn: WorkerFunction, args: unknown[], transfer: ArrayBuffer[] = []) =>
     new Promise<unknown>((resolve, reject) => {
       if (failure) return reject(failure);
+      if (pending.size >= maxPending) return reject(new Error("worker maxPending exceeded"));
       const id = nextId++;
       pending.set(id, { resolve, reject });
       try {
@@ -92,6 +98,8 @@ export function wrapWorker(worker: WorkerLike): TdaWorker {
   // detaches anything the caller holds.
   const callWithInput = (fn: WorkerFunction, input: unknown, rest: unknown[]) => {
     if (!(input instanceof DistanceMatrix)) return call(fn, [input, ...rest]);
+    if (failure) return Promise.reject(failure);
+    if (pending.size >= maxPending) return Promise.reject(new Error("worker maxPending exceeded"));
     const packed: PackedDistanceMatrixArg = { tda: "DistanceMatrix", ...input.toPacked() };
     return call(fn, [packed, ...rest], [packed.distances.buffer as ArrayBuffer]);
   };

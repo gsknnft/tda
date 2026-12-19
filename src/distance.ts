@@ -7,7 +7,11 @@ export const euclidean: Metric = (a, b) => {
     const d = a[i] - b[i];
     s += d * d;
   }
-  return Math.sqrt(s);
+  if (s >= 2.2250738585072014e-308 && Number.isFinite(s)) return Math.sqrt(s);
+  // Scale only exceptional inputs, including nonzero gaps whose squares round to zero.
+  let norm = 0;
+  for (let i = 0; i < a.length; i++) norm = Math.hypot(norm, a[i] - b[i]);
+  return norm;
 };
 
 export const manhattan: Metric = (a, b) => {
@@ -29,8 +33,26 @@ function checkPeriod(period: number) {
 /** Distance between two angles on a circle of the given period (default 2π), in [0, period/2]. */
 export function circularDistance(a: number, b: number, period = 2 * Math.PI): number {
   checkPeriod(period);
-  const d = Math.abs(a - b) % period;
+  const diff = Math.abs(a - b);
+  let d = diff % period;
+  if (!Number.isFinite(diff)) {
+    const x = Math.abs(a % period), y = Math.abs(b % period);
+    d = x >= period - y ? x - (period - y) : x + y;
+  }
   return Math.min(d, period - d);
+}
+
+export function validatePoints(points: ArrayLike<ArrayLike<number>>) {
+  const n = points.length;
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error("invalid point count");
+  if (!n) return;
+  const dim = points[0]?.length;
+  if (!Number.isSafeInteger(dim) || dim < 1) throw new Error("points must have at least one coordinate");
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    if (p?.length !== dim) throw new Error(`point ${i} has ${p?.length} coordinates, expected ${dim}`);
+    for (let k = 0; k < dim; k++) if (!Number.isFinite(p[k])) throw new Error(`point ${i} has a non-finite coordinate`);
+  }
 }
 
 function validateSquare(rows: ArrayLike<ArrayLike<number>>, tolerance: number, diagonal: 0 | 1) {
@@ -86,17 +108,8 @@ export class DistanceMatrix {
 
   /** Pairwise distances of a point cloud. All points must share one dimension. */
   static fromPoints(points: ArrayLike<ArrayLike<number>>, metric: Metric = euclidean): DistanceMatrix {
-    const n = points.length;
-    if (n > 0) {
-      const dim = points[0].length;
-      if (dim === 0) throw new Error("points must have at least one coordinate");
-      for (let i = 0; i < n; i++) {
-        const p = points[i];
-        if (p.length !== dim) throw new Error(`point ${i} has ${p.length} coordinates, expected ${dim}`);
-        for (let k = 0; k < dim; k++) if (!Number.isFinite(p[k])) throw new Error(`point ${i} has a non-finite coordinate`);
-      }
-    }
-    return DistanceMatrix.fromFunction(n, (i, j) => metric(points[i], points[j]));
+    validatePoints(points);
+    return DistanceMatrix.fromFunction(points.length, (i, j) => metric(points[i], points[j]));
   }
 
   /** From any distance function d(i, j), evaluated once per pair i < j. */

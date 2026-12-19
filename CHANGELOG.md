@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- H0-only Rips computes a minimum spanning forest in linear working memory for raw point clouds.
+- Rips accepts `maxPairs` to limit the number of unordered input pairs for H1 and H2 before allocating the distance matrix. The coface heap enforces `maxSimplices` on each insertion.
+- `wrapWorker(worker, { maxPending: 4 })` rejects excess calls before copying inputs. The default has no practical queue limit.
+- Persistence images reuse Gaussian masses for 8-bit coordinates. Non-finite accumulated pixels now raise an error.
+- Improved numerical handling for distances, entropy, delay-window normalization, and evenly spaced grids. Invalid diagram endpoints and non-numeric image samples are rejected.
+
 ## 0.1.1
 
 - `wrapWorker`: `ripsPersistence` and `naturalClusters` take a `DistanceMatrix`. The wrapper sends one packed copy and transfers its buffer; the worker re-validates it. Before this, a distance matrix could not reach the worker: a plain `number[][]` (which the README suggested) is read as a point cloud.

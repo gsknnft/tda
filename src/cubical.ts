@@ -134,15 +134,27 @@ function result(bars: CubicalBars, width: number, height: number): CubicalResult
   };
 }
 
+function pixelCount(w: number, h: number) {
+  if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 0 || h < 0)
+    throw new Error("width and height must be non-negative integers");
+  const n = w * h;
+  if (n > 0x3fffffff) throw new Error("grid too large for 32-bit indices");
+  return n;
+}
+
 function toGrid(input: Grid | ArrayLike<ArrayLike<number>>): Grid {
   if ("width" in input && "height" in input && "data" in input) return input;
   const rows = input as ArrayLike<ArrayLike<number>>;
   const height = rows.length;
   const width = height > 0 ? rows[0].length : 0;
-  const data = new Float64Array(width * height);
+  const data = new Float64Array(pixelCount(width,height));
   for (let y = 0; y < height; y++) {
     if (rows[y].length !== width) throw new Error(`row ${y} has ${rows[y].length} values, expected ${width}`);
-    for (let x = 0; x < width; x++) data[y * width + x] = rows[y][x];
+    for (let x = 0; x < width; x++) {
+      const value = rows[y][x];
+      if (!Number.isFinite(value)) throw new Error(`pixel ${y * width + x} is not finite`);
+      data[y * width + x] = value === 0 ? 0 : value;
+    }
   }
   return { width, height, data };
 }
@@ -215,20 +227,22 @@ export function find(parent: Int32Array, x: number): number {
  * the plane). Every bar carries the pixel where it is born and the pixel where it dies.
  */
 export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, options: CubicalOptions = {}): CubicalResult {
-  const { width: w, height: h, data } = toGrid(input);
   const connectivity = options.connectivity ?? 4;
   if (connectivity !== 4 && connectivity !== 8) throw new Error("connectivity must be 4 or 8");
-  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 0 || h < 0) throw new Error("width and height must be non-negative integers");
-  const n = w * h;
+  const minPersistence = options.minPersistence ?? 0;
+  if (!Number.isFinite(minPersistence) || minPersistence < 0) throw new Error("minPersistence must be a finite number >= 0");
+  const grid = toGrid(input);
+  const { width: w, height: h, data } = grid;
+  const n = pixelCount(w,h);
   if (data.length !== n) throw new Error(`data has ${data.length} values, expected width x height = ${n}`);
-  const v = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
+  // Nested rows were validated and copied while flattening. Grid input
+  // remains caller-owned, including typed arrays with negative zero.
+  const v = grid !== input ? data as Float64Array : new Float64Array(n);
+  if (grid === input) for (let i = 0; i < n; i++) {
     const x = data[i];
     if (!Number.isFinite(x)) throw new Error(`pixel ${i} is not finite`);
     v[i] = x === 0 ? 0 : x; // fold -0 into 0 so the radix order sees them as equal
   }
-  const minPersistence = options.minPersistence ?? 0;
-  if (!(minPersistence >= 0) || !Number.isFinite(minPersistence)) throw new Error("minPersistence must be a finite number >= 0");
   const keepZero = (options.keepZeroPersistence ?? false) && minPersistence === 0;
   const out = new BarBuffer(Math.max(16, Math.min(2 * n, 1 << 16)));
   if (n === 0) return result(out.finish(), w, h);

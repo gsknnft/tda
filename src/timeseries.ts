@@ -58,6 +58,8 @@ export interface PeriodicityResult {
  * lives for up to sqrt(3). Noise gives short bars and a low score.
  */
 export function periodicity(series: ArrayLike<number>, options: PeriodicityOptions = {}): PeriodicityResult {
+  if (options.period !== undefined && (!Number.isFinite(options.period) || options.period <= 0))
+    throw new Error("period must be finite and positive");
   const dim = options.dim ?? 16;
   const tau = options.tau ?? (options.period ? Math.max(1, Math.round(options.period / dim)) : 1);
   const maxPoints = options.maxPoints ?? 250;
@@ -68,6 +70,11 @@ export function periodicity(series: ArrayLike<number>, options: PeriodicityOptio
   const raw = delayEmbedding(series, dim, tau, stride);
   const points: number[][] = [];
   for (const w of raw) {
+    let scale = 0;
+    for (const x of w) scale = Math.max(scale, Math.abs(x));
+    if (scale === 0) continue;
+    // Center in bounded coordinates. Each window is a private copy.
+    for (let i = 0; i < w.length; i++) w[i] /= scale;
     const mean = w.reduce((a, b) => a + b, 0) / w.length;
     const c = w.map((x) => x - mean);
     const norm = Math.sqrt(c.reduce((a, b) => a + b * b, 0));
@@ -161,7 +168,8 @@ export function topologicalChanges(diagrams: readonly (readonly Bar[])[], option
   checkInt("side", side, 1);
   const threshold = options.threshold ?? 0.7;
   const p = options.p ?? 2;
-  if (!(p >= 1)) throw new Error("p must be >= 1");
+  if (typeof p !== "number" || !(p >= 1)) throw new Error("p must be >= 1");
+  if (!Number.isFinite(threshold) || threshold < 0) throw new Error("threshold must be finite and non-negative");
   const L = diagrams.length;
   const scores = new Array<number>(L).fill(NaN);
   const finite = diagrams.map(d => d.filter(bar => {
