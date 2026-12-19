@@ -23,6 +23,15 @@ export interface RipsOptions {
   maxSimplices?: number;
   /** Refuse H1/H2 before building a quadratic matrix above this many unordered pairs. */
   maxPairs?: number;
+  /**
+   * Edge collapse before the reduction (Boissonnat and Pritam): drops or delays edges that a
+   * neighbouring vertex dominates, which leaves every diagram unchanged and removes most of the
+   * triangles. Default: on for maxDim 2, stopping early when the first edges show it gains
+   * little; off for maxDim 1 (where it rarely pays for itself) and with keepZeroPersistence
+   * (it changes how many zero-length bars there are). `true` runs the whole pass. Applies up to
+   * 4,000 points.
+   */
+  collapse?: boolean;
 }
 
 export interface RipsResult {
@@ -30,8 +39,11 @@ export interface RipsResult {
   pairs: PersistencePair[];
   threshold: number;
   maxDim: number;
-  /** Work done: edges in the filtration, columns reduced per dimension, and how many paired instantly. */
-  stats: { vertices: number; edges: number; columns: number[]; apparentPairs: number[] };
+  /**
+   * Work done: edges in the filtration (after any collapse), edges the collapse removed,
+   * columns reduced per dimension, and how many paired instantly.
+   */
+  stats: { vertices: number; edges: number; removedEdges: number; columns: number[]; apparentPairs: number[] };
 }
 
 /** A minimum spanning forest: each vertex's tree parent and the length of the edge to it. */
@@ -94,8 +106,113 @@ function componentsOnly(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, op
   pairs.sort((a, b) => a.death - b.death);
   return {
     pairs, threshold: options.threshold ?? diameter, maxDim: 0,
-    stats: { vertices: n, edges, columns: [], apparentPairs: [] },
+    stats: { vertices: n, edges, removedEdges: 0, columns: [], apparentPairs: [] },
   };
+}
+
+/**
+ * Edge collapse of a flag filtration, in one pass from the last edge to the first (Glisse and
+ * Pritam, "Swap, shift and trim to edge collapse a filtration", 2022; the algorithm behind
+ * GUDHI's collapse_edges). Edge uv is dominated at time t by a common neighbour c when every
+ * common neighbour of u and v at t is also a neighbour of c (or c itself). Then removing uv at t
+ * is a strong collapse of the flag complex, and doing so at every t where it holds changes none
+ * of the persistence diagrams. So each edge, taken latest first against the edges after it as
+ * already rewritten, is moved to the first time its neighbourhood grows past every dominator,
+ * or dropped when that never happens.
+ *
+ * `w` is the dense weight matrix, rewritten in place (Infinity for a dropped edge). Edges are
+ * visited in reverse of `order`. Returns the number of edges dropped. With `probe`, the pass
+ * gives up after the first 2,000 edges (or 5%) if under a tenth of them went: the latest edges
+ * are the easiest to collapse, so a cloud that keeps them (points on a sphere, where every
+ * point has an antipode about a diameter away) gains little. Stopping early is exact too, as
+ * each edge is rewritten against the edges after it alone.
+ *
+ * The pass works on each edge's rank in the filtration (equal diameters share a rank) rather
+ * than its length: every edge costs a scan of two matrix rows, and with integers the max and
+ * the now/later/never tests are plain arithmetic instead of branches that mispredict.
+ */
+function collapseEdges(
+  w: Float64Array, n: number,
+  edges: { edgeCount: number; high: Uint32Array; low: Uint32Array; diameter: Float64Array; order: Uint32Array },
+  probe = false,
+): number {
+  const { edgeCount, high, low, diameter, order } = edges;
+  const ABSENT = 0x3fffffff; // above every rank; differences stay inside 32 bits
+  const r = new Int32Array(n * n).fill(ABSENT);
+  for (let x = 0; x < n; x++) r[x * n + x] = 0;
+  const value = new Float64Array(edgeCount);
+  let rank = -1;
+  for (let i = 0; i < edgeCount; i++) {
+    const e = order[i];
+    if (i === 0 || diameter[e] !== diameter[order[i - 1]]) value[++rank] = diameter[e];
+    r[high[e] * n + low[e]] = r[low[e] * n + high[e]] = rank;
+  }
+  const ngb = new Int32Array(n);
+  const laterV = new Int32Array(n), laterT = new Int32Array(n);
+  const perm = new Int32Array(n);
+  let removed = 0;
+  /** Whether c's closed neighbourhood at time t holds the first `len` common neighbours. */
+  const dominates = (c: number, len: number, t: number) => {
+    const rc = c * n;
+    for (let k = 0; k < len; k++) {
+      const x = ngb[k];
+      if (x !== c && r[rc + x] > t) return false;
+    }
+    return true;
+  };
+  const checkpoint = edgeCount - Math.max(2000, Math.ceil(edgeCount / 20));
+  for (let i = edgeCount - 1; i >= 0; i--) {
+    if (probe && i === checkpoint && removed * 10 < edgeCount - 1 - i) break;
+    const e = order[i], u = high[e], v = low[e];
+    const ru = u * n, rv = v * n;
+    let time = r[ru + v];
+    // Common neighbours now (ngb) and later (laterV, at laterT). Branch-free: every vertex is
+    // written to both lists and only the counts advance.
+    let len = 0, m = 0;
+    for (let x = 0; x < n; x++) {
+      const a = r[ru + x], b = r[rv + x], d = a - b, f = a - (d & (d >> 31));
+      ngb[len] = x;
+      laterV[m] = x;
+      laterT[m] = f;
+      const now = (f - time - 1) >>> 31; // f <= time
+      len += now;
+      m += (1 - now) & ((f - ABSENT) >>> 31); // time < f < ABSENT
+    }
+    // u and v themselves pass (r[u][u] = 0, r[v][u] = time); drop them from ngb.
+    let kept = 0;
+    for (let k = 0; k < len; k++) { const x = ngb[k]; if (x !== u && x !== v) ngb[kept++] = x; }
+    len = kept;
+    let sorted = false, next = 0;
+    search: for (;;) {
+      let dom = -1;
+      for (let k = 0; k < len; k++) if (dominates(ngb[k], len, time)) { dom = ngb[k]; break; }
+      if (dom < 0) break;
+      if (!sorted) {
+        for (let k = 0; k < m; k++) perm[k] = k;
+        perm.subarray(0, m).sort((p, q) => laterT[p] - laterT[q]);
+        sorted = true;
+      }
+      // Ride forward while the same vertex keeps dominating: its neighbourhood only grows, so
+      // only the newly arrived common neighbours need checking.
+      const rd = dom * n;
+      for (;;) {
+        if (next >= m) { time = ABSENT; break search; }
+        time = laterT[perm[next]];
+        let still = true;
+        while (next < m && laterT[perm[next]] === time) {
+          const x = laterV[perm[next++]];
+          ngb[len++] = x;
+          if (x !== dom && r[rd + x] > time) still = false;
+        }
+        if (!still) break;
+      }
+    }
+    r[ru + v] = r[rv + u] = time;
+    const length = time === ABSENT ? Infinity : value[time];
+    w[ru + v] = w[rv + u] = length;
+    if (time === ABSENT) removed++;
+  }
+  return removed;
 }
 
 /** C(n, k) for k <= 4 (all the combinatorial number system needs up to tetrahedra). */
@@ -243,30 +360,41 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
 
   // Count first so sparse thresholds allocate space only for retained edges.
   // Descending combinatorial index plus a stable diameter sort preserves ties.
-  let edgeCount = 0;
-  if (dense) {
-    for (let j = 1; j < n; j++) for (let i = 0, row = j * n; i < j; i++) if (dense[row + i] <= threshold) edgeCount++;
-  } else {
-    for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) if (dist(i, j) <= threshold) edgeCount++;
-  }
-  if (edgeCount > 0xffffffff) throw new Error("too many edges for 32-bit indices");
-  const high = new Uint32Array(edgeCount), low = new Uint32Array(edgeCount);
-  const diameter = new Float64Array(edgeCount);
-  let pos = 0;
-  for (let j = n - 1; j > 0; j--) {
-    const row = j * n;
-    for (let i = j - 1; i >= 0; i--) {
-      const d = dense ? dense[row + i] : dist(i, j);
-      if (d > threshold) continue;
-      high[pos] = j;
-      low[pos] = i;
-      diameter[pos++] = d || 0; // radix sort needs canonical +0
+  const listEdges = () => {
+    let edgeCount = 0;
+    if (dense) {
+      for (let j = 1; j < n; j++) for (let i = 0, row = j * n; i < j; i++) if (dense[row + i] <= threshold) edgeCount++;
+    } else {
+      for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) if (dist(i, j) <= threshold) edgeCount++;
     }
+    if (edgeCount > 0xffffffff) throw new Error("too many edges for 32-bit indices");
+    const high = new Uint32Array(edgeCount), low = new Uint32Array(edgeCount);
+    const diameter = new Float64Array(edgeCount);
+    let pos = 0;
+    for (let j = n - 1; j > 0; j--) {
+      const row = j * n;
+      for (let i = j - 1; i >= 0; i--) {
+        const d = dense ? dense[row + i] : dist(i, j);
+        if (d > threshold) continue;
+        high[pos] = j;
+        low[pos] = i;
+        diameter[pos++] = d || 0; // radix sort needs canonical +0
+      }
+    }
+    // Avoid the radix histogram setup for small diagrams.
+    const order = edgeCount < 8192
+      ? Uint32Array.from({ length: edgeCount }, (_, i) => i).sort((a, b) => diameter[a] - diameter[b])
+      : sortedOrder(diameter);
+    return { edgeCount, high, low, diameter, order };
+  };
+  let edges = listEdges();
+  const collapse = options.collapse ?? (maxDim === 2 && !keepZero);
+  let removedEdges = 0;
+  if (collapse && dense && edges.edgeCount) {
+    removedEdges = collapseEdges(dense, n, edges, options.collapse === undefined);
+    edges = listEdges();
   }
-  // Avoid the radix histogram setup for small diagrams.
-  const order = edgeCount < 8192
-    ? Uint32Array.from({ length: edgeCount }, (_, i) => i).sort((a, b) => diameter[a] - diameter[b])
-    : sortedOrder(diameter);
+  const { edgeCount, high, low, diameter, order } = edges;
 
   // H0: union-find; a merge kills the younger component, and that edge's cohomology column
   // is cleared (it is the pivot of a vertex coboundary).
@@ -288,7 +416,7 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   }
   for (let c = 0; c < components; c++) add(0, 0, Infinity);
 
-  const stats = { vertices: n, edges: edgeCount, columns: [] as number[], apparentPairs: [] as number[] };
+  const stats = { vertices: n, edges: edgeCount, removedEdges, columns: [] as number[], apparentPairs: [] as number[] };
   const heap = new CofaceHeap(budget);
 
   /** Index of s + v: vertices above v keep their position, v slots in, the rest shift down one. */

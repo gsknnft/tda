@@ -102,10 +102,23 @@ console.log(bars(result.pairs, 0));
 | `threshold` | Maximum edge length. Defaults to the diameter for H0 alone and the enclosing radius otherwise. |
 | `keepZeroPersistence` | Include intervals of zero length. Defaults to `false`. |
 | `maxSimplices` | Budget for H2 triangle enumeration and coface heap entries. Defaults to 20,000,000. |
+| `maxPairs` | Refuse H1 and H2 above this many unordered input pairs, before allocating the distance matrix. |
+| `collapse` | Edge collapse before the reduction. Defaults to on for `maxDim: 2`, off otherwise. |
 
 At the enclosing radius, one vertex connects to every other vertex, so
 no higher-dimensional features survive. A smaller threshold can reduce
 work but may leave finite features with an unknown death time.
+
+For voids (`maxDim: 2`), the edge collapse of Boissonnat and Pritam runs
+first. An edge whose shared neighbours are all adjacent to one other vertex
+can be removed or delayed without changing any diagram. On samples that fill
+a volume or a thick shape (a cube, a torus, a noisy circle) this removes
+80-95% of the edges and 3-6x of the time. On points spread evenly over a
+sphere almost nothing collapses, so the default stops after a sample of edges
+and costs a few percent. `collapse: true` forces the full pass. Collapse
+changes how many zero-length bars there are, so it is off by default when
+`keepZeroPersistence` is set. `result.stats.removedEdges` reports what it
+removed.
 
 Other input helpers include `DistanceMatrix.fromPoints(points, metric)`,
 `DistanceMatrix.fromFunction(size, distance)`, `phaseDistances` for circular

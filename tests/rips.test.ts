@@ -190,6 +190,58 @@ describe("ripsPersistence: agrees with brute-force homology", () => {
   });
 });
 
+describe("ripsPersistence: edge collapse", () => {
+  const positive = (pairs: PersistencePair[]) => pairs.filter(p => p.death > p.birth);
+  it("changes no bar of positive length, on clouds, grids, metrics and thresholds", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = rng(seed);
+      const n = 6 + Math.floor(r() * 30), dim = 1 + seed % 3, kind = seed % 4;
+      const points = Array.from({ length: n }, () => Array.from({ length: dim }, () =>
+        kind === 1 ? Math.floor(4 * r()) : kind === 2 ? Math.floor(3 * r()) / 2 : r()));
+      const input = kind === 3 ? DistanceMatrix.fromFunction(n, () => Math.floor(6 * r())) : points;
+      const options = { maxDim: 1 + seed % 2, ...(seed % 5 === 0 ? { threshold: r() } : {}) };
+      const off = ripsPersistence(input, { ...options, collapse: false });
+      const on = ripsPersistence(input, { ...options, collapse: true });
+      expect(positive(on.pairs)).toEqual(positive(off.pairs));
+    }
+  });
+
+  it("is on by default for H2 and drops most edges of a torus sample, keeping its two loops", () => {
+    const r = rng(9);
+    const torus = Array.from({ length: 150 }, () => {
+      const a = 2 * Math.PI * r(), b = 2 * Math.PI * r();
+      return [(2 + Math.cos(b)) * Math.cos(a), (2 + Math.cos(b)) * Math.sin(a), Math.sin(b)];
+    });
+    const on = ripsPersistence(torus, { maxDim: 2 });
+    const off = ripsPersistence(torus, { maxDim: 2, collapse: false });
+    expect(on.pairs).toEqual(off.pairs);
+    expect(on.stats.removedEdges).toBeGreaterThan(0.7 * off.stats.edges);
+    expect(on.stats.edges + on.stats.removedEdges).toBe(off.stats.edges);
+    expect(on.stats.columns[1]).toBeLessThan(off.stats.columns[1] / 10);
+  });
+
+  it("gives up early by default where little collapses (a sphere), exact either way", () => {
+    const r = rng(4);
+    const sphere = Array.from({ length: 90 }, () => {
+      const v = [r() - 0.5, r() - 0.5, r() - 0.5], len = Math.hypot(...v);
+      return v.map(x => x / len);
+    });
+    const probe = ripsPersistence(sphere, { maxDim: 2 });
+    const full = ripsPersistence(sphere, { maxDim: 2, collapse: true });
+    const off = ripsPersistence(sphere, { maxDim: 2, collapse: false });
+    expect(probe.pairs).toEqual(off.pairs);
+    expect(full.pairs).toEqual(off.pairs);
+    expect(probe.stats.removedEdges).toBeLessThan(0.1 * off.stats.edges);
+    expect(bars(off.pairs, 2).filter(b => b.death - b.birth > 0.5)).toHaveLength(1);
+  });
+
+  it("stays off when zero-length bars are requested, so those counts are unchanged", () => {
+    const points = Array.from({ length: 30 }, (_, i) => [i % 5, Math.floor(i / 5)]);
+    const result = ripsPersistence(points, { maxDim: 2, keepZeroPersistence: true });
+    expect(result.stats.removedEdges).toBe(0);
+  });
+});
+
 describe("ripsPersistence: theorems as properties", () => {
   it("the enclosing-radius cutoff loses nothing: same H1 as the full filtration", () => {
     for (let seed = 20; seed < 30; seed++) {

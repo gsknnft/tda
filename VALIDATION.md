@@ -71,34 +71,43 @@ which library goes first; the first run is a warm-up that also checks the
 diagram against this build's, and the table shows the median of the other
 three, in milliseconds. `@topolab/tda` 0.6.0 is timed after its one-time
 `await load()`, on a point cloud prepared outside the timer. Inputs are
-seeded uniform noise. "This build" is the source after `c4ce132`.
+seeded uniform noise. "This build" is the source with edge collapse (after
+`b8a7ea1`). Timings move with the laptop's power state between sessions
+(`@gsknnft/tda` 0.1.1 ran 2.5x faster on the 256² image than in the previous
+session), so compare columns within a row, not against older runs. Below about
+2 ms the differences are noise.
 
 | Workload | This build | `@gsknnft/tda` 0.1.1 | `@topolab/tda` 0.6.0 |
 | --- | ---: | ---: | ---: |
-| Rips H0, 1,800 points in 3-D | 25.8 | 232.3 | 10.2 |
-| Rips H1, 300 points in 2-D | 25.9 | 31.8 | 3.2 |
-| Rips H1, 1,000 points in 2-D | 137.8 | 240.3 | 30.5 |
-| Rips H1, 2,000 points in 3-D | 949.4 | 2,116.5 | 244.1 |
-| Rips H2, 100 points in 3-D | 28.6 | 33.2 | 1.2 |
-| Rips H2, 200 points in 3-D | 92.8 | 161.2 | 4.2 |
-| Image, 256² | 43.2 | 48.9 | 9.4 |
-| Image, 1024² | 340.8 | 386.6 | 158.5 |
-| Volume, 48³ | 380.5 | 354.5 | 93.0 |
-| Volume, 128³ | 16,766 | 17,551 | not run |
-| Bottleneck, 90 bars | 2.6 | 2.4 | 0.6 |
-| Bottleneck, 1,650 bars | 213.9 | 221.3 | 49.5 |
-| Wasserstein, 90 bars | **5.9** | 4.3 | 8.6 |
-| Wasserstein, 1,650 bars | 531.1 | 452.0 | 143.1 |
-| Persistence image, 8-bit coordinates | **9.7** | 177.9 | 33.5 |
-| Persistence image, continuous | 54.4 | 164.8 | 25.9 |
+| Rips H0, 1,800 points in 3-D | 28.6 | 246.2 | 11.6 |
+| Rips H1, 300 points in 2-D | 28.1 | 36.3 | 3.6 |
+| Rips H1, 1,000 points in 2-D | 129.4 | 275.5 | 33.2 |
+| Rips H1, 2,000 points in 3-D | 969.9 | 2,047.6 | 250.6 |
+| Rips H2, 100 points in 3-D | 7.0 | 17.3 | 1.0 |
+| Rips H2, 200 points in 3-D | 18.0 | 67.1 | 2.7 |
+| Image, 256² | 15.1 | 19.5 | 6.4 |
+| Image, 512² | 68.7 | 67.7 | 24.0 |
+| Image, 1024² | 300.0 | 302.2 | 157.5 |
+| Volume, 48³ | 311.6 | 308.6 | 86.3 |
+| Volume, 128³ | 10,298 | 10,560 | not run |
+| Bottleneck, 90 bars | 1.2 | 1.3 | 0.3 |
+| Bottleneck, 1,650 bars | 113.1 | 121.2 | 32.6 |
+| Wasserstein, 90 bars | 1.5 | 1.1 | 0.6 |
+| Wasserstein, 1,650 bars | 433.4 | 432.0 | 100.6 |
+| Persistence image, 8-bit coordinates | **8.3** | 153.3 | 28.8 |
+| Persistence image, continuous | 55.9 | 149.7 | 27.4 |
 
-Where this library stands: faster on persistence images of 8-bit data and on
-small Wasserstein comparisons; within 2-4x on images and large diagram
-distances; 4-30x behind on Vietoris–Rips, widest on H2, where the WebAssembly
-engine evidently avoids enumerating every triangle (this build processes
-448,251 triangle columns for 200 points, nearly all of them apparent pairs).
-The planned route there is edge collapse (Boissonnat and Pritam), which
-removes edges without changing the diagram, before the reduction.
+Where this library stands: 3.5x faster on persistence images of 8-bit data;
+within 2-4x on images and diagram distances; 4-7x behind on Vietoris–Rips.
+Edge collapse cut the H2 gap from about 20x to 7x: at 200 points it removes
+91% of the edges, and the triangle columns go from 484,011 to 1,970. Edge
+counts after one collapse pass match GUDHI's `collapse_edges` on the same
+input (1,293 of 15,221 for 200 points in a cube; 19,307 of 19,490 on a
+sphere). On points spread evenly over a sphere almost nothing collapses, and
+H2 there remains the slowest case (250 points: about 2.8 s, nearly all of it
+2.3 million triangles that pair immediately). Collapse is checked by
+comparing diagrams with and without it on 402 random, tied, thresholded and
+non-Euclidean inputs, also with the pass stopped at random points.
 
 `@manohar_maharshi/topojs` 1.2 returned a different diagram from the other
 libraries on the 300-point Rips input and the 256² image, so its timings are
