@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Collection explorer · TDA Studio</title>
+  <link rel="stylesheet" href="/style.css" />
+  <!-- imports -->
+  <style>
+    a {
+      color: var(--a);
+      font-size: 14px;
+    }
+    main {
+      max-width: 1140px;
+      margin: auto;
+    }
+    nav,
+    .match {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+    select {
+      padding: 9px;
+      background: var(--panel);
+      border-radius: 7px;
+    }
+    .match {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    .match span {
+      flex: 1;
+      min-width: 110px;
+      overflow-wrap: anywhere;
+    }
+    .match img {
+      background: #344149;
+      width: 76px;
+      height: 76px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+    .match strong {
+      color: var(--a);
+      font: 16px monospace;
+    }
+    progress {
+      width: 100%;
+      accent-color: var(--a);
+    }
+  </style>
+  <body>
+    <header>
+      <img src="/icon.svg" width="36" alt="" /><strong>TDA Studio</strong>
+      <a href="/barcode">Barcode</a><a href="/compare">Compare</a
+      ><a href="/review">Defects</a>
+    </header>
+    <main>
+      <h1>Collection explorer</h1>
+      <p>
+        Find the closest structural match for each image. Start with one family
+        of traits. Choose transparency for cutouts or brightness for finished
+        art.
+      </p>
+      <nav>
+        <select id="mode" aria-label="Measurement">
+          <option value="alpha">Transparency</option>
+          <option value="light">Brightness</option>
+        </select>
+        <button class="primary" style="width: auto" id="open">
+          Choose images
+        </button>
+        <button id="folder">Scan folder</button>
+        <input
+          hidden
+          id="images"
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp"
+        />
+        <input hidden id="directory" type="file" multiple webkitdirectory />
+        <button id="cancel" disabled>Stop</button>
+      </nav>
+      <progress id="meter" value="0" max="1"></progress>
+      <p id="state" role="status">
+        Up to 512 local images, 16 MiB each. Nothing is uploaded.
+      </p>
+      <p id="error" role="alert"></p>
+      <section style="margin-top: 16px">
+        <nav>
+          <select id="order" aria-label="Sort matches">
+            <option value="near">Closest matches</option>
+            <option value="far">Most unusual first</option>
+          </select>
+          <button id="export" disabled>Export matches ↓</button>
+        </nav>
+        <p>
+          Scores compare region and hole lifetimes at up to 240 px. Position and
+          color are not encoded. A high score cannot prove that two images are
+          duplicates. A low best match is a reason to inspect an image.
+        </p>
+        <div id="rows"></div>
+      </section>
+    </main>
+    <script type="module" src="/collection-app.js"></script>
+  </body>
+</html>

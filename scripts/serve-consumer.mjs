@@ -39,9 +39,11 @@ export async function serveConsumer({ scratch, installed, root, version }) {
   const barcode = render("demo/barcode.html");
   const compare = render("studio/index.html");
   const review = render("studio/review.html");
+  const collection = render("studio/collection.html");
   const page = studio ? compare : barcode;
   const html = "text/html; charset=utf-8";
   const assets = new Map([
+    ["/collection", { body: collection, mime: html }],
     ["/review", { body: review, mime: html }],
     ["/barcode", { body: barcode, mime: html }],
     ["/compare", { body: compare, mime: html }],
@@ -51,9 +53,12 @@ export async function serveConsumer({ scratch, installed, root, version }) {
       .update(page)
       .update(barcode)
       .update(review)
+      .update(collection)
       .update(compare);
     for (const [name, mime] of Object.entries({
       "app.js": "text/javascript",
+      "collection.js": "text/javascript",
+      "collection-app.js": "text/javascript",
       "review.js": "text/javascript",
       "features.js": "text/javascript",
       "decisions.js": "text/javascript",
