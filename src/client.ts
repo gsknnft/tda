@@ -156,3 +156,56 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
     },
   };
 }
+
+/** Several workers behind one TdaWorker API. */
+export interface TdaPool extends TdaWorker {
+  /** Number of workers. */
+  readonly size: number;
+  /** Calls sent and not yet settled, per worker. */
+  readonly busy: readonly number[];
+}
+
+type Computation = Exclude<keyof TdaWorker, "terminate">;
+const computations: readonly Computation[] = [
+  "mapperGraph", "ripsPersistence", "cubicalPersistence", "cubicalPersistence3d", "naturalClusters",
+  "embeddingClusters", "periodicity", "detectRegimeChanges", "wasserstein", "bottleneck", "persistenceImage",
+];
+
+/**
+ * Spread calls over several workers, each running `@gsknnft/tda/worker`: every call goes to the
+ * worker with the fewest calls in flight, so independent jobs (many point clouds, windows of a
+ * series, image tiles, the pairwise distances of a diagram collection) run in parallel, one per
+ * core. A single diagram is still computed by one worker: the reduction is sequential.
+ *
+ *   const pool = workerPool(Array.from({ length: navigator.hardwareConcurrency - 1 }, () =>
+ *     new Worker(new URL("@gsknnft/tda/worker", import.meta.url), { type: "module" })));
+ *   const results = await Promise.all(clouds.map(c => pool.ripsPersistence(c)));
+ *
+ * `maxPending` limits calls in flight across the pool (the excess is rejected before anything
+ * is copied). A worker that fails rejects its calls, and the pool does not route around it:
+ * terminate the pool and build a new one.
+ */
+export function workerPool(workers: readonly WorkerLike[], options: { maxPending?: number } = {}): TdaPool {
+  if (!Array.isArray(workers) || workers.length === 0) throw new Error("workerPool needs at least one worker");
+  const maxPending = options.maxPending ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isSafeInteger(maxPending) || maxPending < 1) throw new Error("maxPending must be a positive safe integer");
+  const members = workers.map(worker => wrapWorker(worker));
+  const busy = members.map(() => 0);
+  let inFlight = 0;
+  const route = (name: Computation) => (...args: unknown[]) => {
+    if (inFlight >= maxPending) return Promise.reject(new Error("pool maxPending exceeded"));
+    let k = 0;
+    for (let i = 1; i < busy.length; i++) if (busy[i] < busy[k]) k = i;
+    busy[k]++;
+    inFlight++;
+    const settle = () => { busy[k]--; inFlight--; };
+    const run = members[k][name] as (...a: unknown[]) => Promise<unknown>;
+    return run(...args).finally(settle);
+  };
+  const pool = Object.fromEntries(computations.map(name => [name, route(name)])) as unknown as TdaWorker;
+  return Object.assign(pool, {
+    size: members.length,
+    busy: busy as readonly number[],
+    terminate() { for (const member of members) member.terminate(); },
+  });
+}

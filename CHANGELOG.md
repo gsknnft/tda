@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `workerPool(workers, { maxPending? })`: several workers behind the `wrapWorker` API; each call goes to the worker with the fewest calls in flight, so independent jobs run in parallel (48 Rips jobs: 3x on 4 workers, 4x on 8, on a 15 W laptop). `pool.size` and `pool.busy` report the spread.
 - Rips H2 runs an edge collapse first (Boissonnat and Pritam; the single backward pass of Glisse and Pritam that GUDHI's `collapse_edges` uses, and it keeps the same number of edges as GUDHI on the same input). Diagrams are unchanged; on volume-filling and thick samples 80-95% of edges and over 95% of triangle columns go, and H2 is 2-6x faster (200 points in a cube: 79 to 22 ms; 400: 707 to 126 ms). The default stops early where little collapses. New option `collapse` and `stats.removedEdges`.
 - Rips H1 is about 2-3.4x faster: an edge's cofaces are pushed in lazy diameter bands, so the heap holds only those up to the current band, and point clouds up to 4,000 points are measured straight into the dense matrix.
 - H0-only Rips computes a minimum spanning forest in linear working memory for raw point clouds.

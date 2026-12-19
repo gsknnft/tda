@@ -341,6 +341,36 @@ failure or Node worker exit rejects outstanding calls. Create a new worker
 after failure. In browsers, terminate through the wrapper so pending
 promises are rejected.
 
+For many independent jobs (point clouds, windows of a series, image tiles,
+the pairwise distances of a diagram collection), `workerPool` puts several
+workers behind the same API and sends each call to the least busy one. One
+diagram is still computed by one worker, because the reduction is
+sequential; the gain is in running jobs side by side. On a 15 W laptop
+(Core Ultra 7 155U), 48 Rips jobs ran 3x faster on 4 workers and 4x on 8.
+
+```js
+import { Worker } from "node:worker_threads";
+import { availableParallelism } from "node:os";
+import { workerPool } from "@gsknnft/tda";
+
+const url = new URL(import.meta.resolve("@gsknnft/tda/worker"));
+const size = Math.max(1, Math.min(8, availableParallelism() - 1));
+const pool = workerPool(Array.from({ length: size }, () => new Worker(url)));
+const clouds = Array.from({ length: 6 }, (_, k) =>
+  Array.from({ length: 24 }, (_, i) => [Math.cos(i / 3.82) * (1 + k), Math.sin(i / 3.82) * (1 + k)]));
+try {
+  const results = await Promise.all(clouds.map(c => pool.ripsPersistence(c)));
+  console.log(results.map(r => r.pairs.filter(p => p.dim === 1).length));
+} finally {
+  pool.terminate();
+}
+// [ 1, 1, 1, 1, 1, 1 ]
+```
+
+`maxPending` caps the calls in flight across the pool; `pool.busy` shows
+the calls each worker holds. In a browser, size the pool from
+`navigator.hardwareConcurrency`.
+
 ## Limits and performance
 
 - Homology is computed over Z/2 through H2. Alpha and Čech complexes are

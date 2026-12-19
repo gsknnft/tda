@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { describe, expect, it } from "vitest";
 import {
-  DistanceMatrix, cubicalPersistence, cubicalPersistence3d, handleRequest, manhattan, naturalClusters, ripsPersistence, wrapWorker,
+  DistanceMatrix, cubicalPersistence, cubicalPersistence3d, handleRequest, manhattan, naturalClusters, ripsPersistence, workerPool, wrapWorker,
 } from "../src/index.js";
+import { rng } from "./helpers.js";
 
 const square = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const ring = [[9, 9, 9, 9, 9], [9, 0, 0, 0, 9], [9, 0, 9, 0, 9], [9, 0, 0, 0, 9], [9, 9, 9, 9, 9]];
@@ -119,6 +120,62 @@ describe("worker protocol", () => {
       expect((await tda.ripsPersistence(cityBlock)).pairs).toEqual(ripsPersistence(cityBlock).pairs);
     } finally {
       tda.terminate();
+    }
+  });
+});
+
+describe("workerPool", () => {
+  /** An in-process worker that answers when told to, so the test controls what is in flight. */
+  const fakeWorker = () => {
+    const held: (() => void)[] = [];
+    const worker = Object.assign(new EventTarget(), {
+      received: 0,
+      terminated: false,
+      postMessage(message: { id: number; fn: string; args: unknown[] }, transfer: ArrayBuffer[]) {
+        worker.received++;
+        const { response } = handleRequest(structuredClone(message, { transfer }) as never);
+        held.push(() => worker.dispatchEvent(Object.assign(new Event("message"), { data: response })));
+      },
+      terminate() { worker.terminated = true; },
+      release() { for (const answer of held.splice(0)) answer(); },
+    });
+    return worker;
+  };
+
+  it("sends each call to the least busy worker and frees the slot when it settles", async () => {
+    const workers = [fakeWorker(), fakeWorker(), fakeWorker()];
+    const pool = workerPool(workers, { maxPending: 4 });
+    expect(pool.size).toBe(3);
+    const calls = [pool.ripsPersistence(square), pool.naturalClusters(square), pool.bottleneck([], []), pool.ripsPersistence(cityBlock)];
+    expect(workers.map(w => w.received)).toEqual([2, 1, 1]);
+    expect(pool.busy).toEqual([2, 1, 1]);
+    await expect(pool.bottleneck([], [])).rejects.toThrow(/maxPending/);
+    for (const w of workers) w.release();
+    const [rips, clusters, distance, metric] = await Promise.all(calls);
+    expect(rips.pairs).toEqual(ripsPersistence(square).pairs);
+    expect(clusters.count).toBe(naturalClusters(square).count);
+    expect(distance).toBe(0);
+    expect(metric.pairs).toEqual(ripsPersistence(cityBlock).pairs);
+    expect(pool.busy).toEqual([0, 0, 0]);
+    pool.terminate();
+    expect(workers.every(w => w.terminated)).toBe(true);
+  });
+
+  it("rejects bad construction", () => {
+    expect(() => workerPool([])).toThrow(/at least one/);
+    expect(() => workerPool([fakeWorker()], { maxPending: 0 })).toThrow(/maxPending/);
+  });
+
+  const built = fileURLToPath(new URL("../dist/worker.js", import.meta.url));
+  it.skipIf(!existsSync(built))("runs a batch across real worker_threads with the serial diagrams", async () => {
+    const pool = workerPool([new Worker(built), new Worker(built), new Worker(built)]);
+    try {
+      const r = rng(3);
+      const clouds = Array.from({ length: 9 }, () => Array.from({ length: 40 }, () => [r(), r()]));
+      const results = await Promise.all(clouds.map(c => pool.ripsPersistence(c)));
+      results.forEach((result, i) => expect(result.pairs).toEqual(ripsPersistence(clouds[i]).pairs));
+    } finally {
+      pool.terminate();
     }
   });
 });

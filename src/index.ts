@@ -21,6 +21,6 @@ export {
   cubicalPairs, cubicalPersistence, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid,
 } from "./cubical.js";
 export { cubicalPersistence3d, type Cubical3dOptions, type Cubical3dResult, type Volume } from "./cubical3d.js";
-export { wrapWorker, type TdaWorker, type WorkerLike } from "./client.js";
+export { workerPool, wrapWorker, type TdaPool, type TdaWorker, type WorkerLike } from "./client.js";
 export {
   handleRequest, workerFunctions, type PackedDistanceMatrixArg, type WorkerFunction, type WorkerRequest, type WorkerResponse } from "./worker-core.js";
