@@ -1,4 +1,5 @@
 import { naturalClusters } from "./clusters.js";
+import { mapperGraph } from "./mapper.js";
 import { DistanceMatrix, embeddingDistances, type PackedDistanceMatrix } from "./distance.js";
 import { cubicalPersistence, type CubicalBars } from "./cubical.js";
 import { cubicalPersistence3d } from "./cubical3d.js";
@@ -23,6 +24,7 @@ const isPackedArg = (value: unknown): value is PackedDistanceMatrixArg =>
  * and series as plain arrays. A DistanceMatrix goes through `wrapWorker`, which packs it.
  */
 export const workerFunctions = {
+  mapperGraph,
   persistenceImage,
   ripsPersistence,
   cubicalPersistence,

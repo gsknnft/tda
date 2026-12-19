@@ -1,4 +1,5 @@
 import type { NaturalClusters } from "./clusters.js";
+import type { MapperGraph, MapperOptions } from "./mapper.js";
 import { DistanceMatrix } from "./distance.js";
 import { cubicalPairs, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid } from "./cubical.js";
 import type { Cubical3dOptions, Cubical3dResult, Volume } from "./cubical3d.js";
@@ -28,6 +29,7 @@ type Points = number[][];
  * a DistanceMatrix is sent as one packed copy whose buffer is transferred, never re-measured.
  */
 export interface TdaWorker {
+  mapperGraph(input: Points | DistanceMatrix, lens: ArrayLike<number>, options: MapperOptions): Promise<MapperGraph>;
   ripsPersistence(input: Points | DistanceMatrix, options?: RipsOptions): Promise<RipsResult>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
   cubicalPersistence3d(input: Volume, options?: Cubical3dOptions): Promise<Cubical3dResult>;
@@ -140,6 +142,7 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
         },
       };
     },
+    mapperGraph: (input, lens, options) => callWithInput("mapperGraph", input, [lens, options]) as Promise<MapperGraph>,
     naturalClusters: (input, factor) => callWithInput("naturalClusters", input, [factor]) as Promise<NaturalClusters>,
     embeddingClusters: (vectors, factor) => call("embeddingClusters", [vectors, factor]) as Promise<NaturalClusters>,
     periodicity: (series, options) => call("periodicity", [series, options]) as Promise<PeriodicityResult>,

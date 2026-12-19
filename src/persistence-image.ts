@@ -77,8 +77,12 @@ function central(z: number): number {
 function tail(z: number): number {
   if (z <= 2) return 0.5 - central(z);
   if (z > 39) return 0;
+  // Convergence accelerates as z increases. Conservative depths keep the
+  // two adjacent convergents within double precision in the shorter ranges.
+  const depth = z >= 15 ? 14 : z >= 10 ? 18 : z >= 8 ? 22 : z >= 6 ? 28 :
+    z >= 5 ? 36 : z >= 4 ? 48 : z >= 3 ? 72 : 96;
   let f = 0;
-  for (let k = 96; k >= 1; k--) f = k / (z + f);
+  for (let k = depth; k >= 1; k--) f = k / (z + f);
   return invRootTau * Math.exp(-0.5 * z * z) / (z + f);
 }
 

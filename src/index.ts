@@ -15,6 +15,7 @@ export {
   type DriftOptions, type DriftResult, type PeriodicityOptions, type PeriodicityResult, type RegimeOptions, type RegimeResult,
 } from "./timeseries.js";
 export { componentsAt, naturalClusters, persistenceGap, type NaturalClusters } from "./clusters.js";
+export { mapperGraph, type MapperGraph, type MapperOptions } from "./mapper.js";
 export { landmarks, type Landmarks } from "./landmarks.js";
 export {
   cubicalPairs, cubicalPersistence, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid,

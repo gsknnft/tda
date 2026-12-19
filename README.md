@@ -218,7 +218,31 @@ console.log(count, labels); // Two groups
 on the unit sphere. `naturalClusters` looks for a gap in the H0 merge scales.
 The second argument is the required gap factor (default 3). Single linkage
 can connect groups through a chain of intermediate points. Use
-`componentsAt` when you already know the distance cutoff.
+`componentsAt` when you already know the distance cutoff. Both work from a
+minimum spanning forest, so raw point clouds need no n × n distance matrix.
+
+## Mapper graphs
+
+```js
+import { mapperGraph } from "@gsknnft/tda";
+
+// A loop, read left to right by its x coordinate.
+const points = Array.from({ length: 60 }, (_, i) => {
+  const t = (2 * Math.PI * i) / 60;
+  return [Math.cos(t), Math.sin(t)];
+});
+const lens = points.map(([x]) => x);
+const graph = mapperGraph(points, lens, { epsilon: 0.3, intervals: 5, overlap: 0.3 });
+console.log(graph.nodes.length, graph.edges.length); // 8 8: the loop, as a cycle of clusters
+```
+
+Mapper summarizes data as a graph. The lens assigns one number per point,
+such as a coordinate, a density estimate or a model score. Its range is
+covered by overlapping intervals; the points in each interval are split
+into single-linkage clusters at `epsilon`; clusters that share points are
+joined. Each node lists the original row indices in `members`, so branches
+and loops in the graph lead straight back to the rows that form them.
+Edges carry the number of shared rows. `maxPairs` caps the total work.
 
 ## Time series
 
