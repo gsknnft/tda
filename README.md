@@ -211,6 +211,74 @@ report zero for unequal diagrams. This does not guarantee accuracy across
 arbitrary numerical ranges. Other summaries include
 `bettiAt`, `bettiCurve`, `landscape`, `persistentEntropy` and `totalPersistence`.
 
+`wassersteinMatching(a, b, p)` returns the distance with a matching that
+attains it: which bar became which, and which were lost or gained (matched
+to the diagonal), by index into the arrays given.
+
+## Compare two images
+
+`compareImages(original, copy)` asks whether a compressed, resized,
+segmented or edited copy kept the image's shapes, not just its pixels. Both
+images are filtered dark first, bars above a noise floor (default 5% of the
+value range) are matched optimally, and every feature comes back as `kept`,
+`lost` or `gained`, with the pixel where it sits in each image. The images
+may differ in size: places are also given as fractions of the width and
+height, for overlays.
+
+```js
+import { compareImages } from "@gsknnft/tda";
+
+// Two dark disks joined by a one-pixel bridge, and a copy where every 4 x 4
+// block is averaged (as heavy compression or a downscale does).
+const size = 32, original = { width: size, height: size, data: new Float64Array(size * size) };
+for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+  const disk = Math.hypot(x - 8, y - 16) <= 4 || Math.hypot(x - 24, y - 16) <= 4;
+  original.data[y * size + x] = disk || (y === 16 && x > 8 && x < 24) ? 20 : 255;
+}
+const copy = { ...original, data: original.data.map((_, i) => {
+  const bx = (i % size) & ~3, by = Math.floor(i / size) & ~3;
+  let sum = 0;
+  for (let y = by; y < by + 4; y++) for (let x = bx; x < bx + 4; x++) sum += original.data[y * size + x];
+  return sum / 16;
+}) };
+
+const result = compareImages(original, copy);
+const broken = result.features.find(f => f.status !== "kept");
+console.log(result.topologyChanged, broken.status, broken.b.deathY);
+// true gained 16
+```
+
+The bridge washed out, so one disk now stands apart until the faded bridge
+enters: a gained component whose merge point lies on the bridge (row 16).
+Where pixels change but shapes survive (noise, a slight brightness shift),
+every feature is `kept` and `topologyChanged` is false. Raise `noiseFloor`
+to ignore smaller features; `tolerance` sets how far a kept feature may move
+before it counts as a change. `compareImages` also runs on a worker.
+
+### Export for Python and spreadsheets
+
+`diagramToJSON` and `diagramToCSV` write any diagram (Rips or cubical, with
+pixel indices when present); `comparisonToCSV` writes one row per compared
+feature. `diagramFromJSON` reads the JSON back.
+
+```js
+import { cubicalPersistence, diagramFromJSON, diagramToCSV, diagramToJSON } from "@gsknnft/tda";
+
+const { pairs } = cubicalPersistence([[9, 9, 9], [9, 0, 9], [9, 9, 9]]);
+const text = JSON.stringify(diagramToJSON(pairs));
+console.log(diagramFromJSON(JSON.parse(text)).length, diagramToCSV(pairs).split("\n")[0]);
+// 1 dim,birth,death,birth_at,death_at
+```
+
+JSON has no infinity, so an essential bar's death is `null`; CSV writes
+`inf`, which pandas, NumPy and spreadsheets read as infinity. In Python:
+
+```python
+import json, math
+pairs = [(r[0], (r[1], math.inf if r[2] is None else r[2])) for r in json.load(open("d.json"))["pairs"]]
+# GUDHI's format; or: pandas.read_csv("d.csv")
+```
+
 ## Persistence images
 
 Convert a variable-length diagram into a fixed-length vector for a model.

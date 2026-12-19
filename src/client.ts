@@ -1,5 +1,6 @@
 import type { NaturalClusters } from "./clusters.js";
 import type { MapperGraph, MapperOptions } from "./mapper.js";
+import type { ImageComparison, ImageComparisonOptions } from "./compare.js";
 import { DistanceMatrix } from "./distance.js";
 import { cubicalPairs, type CubicalBars, type CubicalOptions, type CubicalPair, type CubicalResult, type Grid } from "./cubical.js";
 import type { Cubical3dOptions, Cubical3dResult, Volume } from "./cubical3d.js";
@@ -29,6 +30,7 @@ type Points = number[][];
  * a DistanceMatrix is sent as one packed copy whose buffer is transferred, never re-measured.
  */
 export interface TdaWorker {
+  compareImages(original: Grid | Points, copy: Grid | Points, options?: ImageComparisonOptions): Promise<ImageComparison>;
   mapperGraph(input: Points | DistanceMatrix, lens: ArrayLike<number>, options: MapperOptions): Promise<MapperGraph>;
   ripsPersistence(input: Points | DistanceMatrix, options?: RipsOptions): Promise<RipsResult>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
@@ -146,6 +148,7 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
         },
       };
     },
+    compareImages: (original, copy, options) => call("compareImages", [original, copy, options]) as Promise<ImageComparison>,
     mapperGraph: (input, lens, options) => callWithInput("mapperGraph", input, [lens, options]) as Promise<MapperGraph>,
     naturalClusters: (input, factor) => callWithInput("naturalClusters", input, [factor]) as Promise<NaturalClusters>,
     embeddingClusters: (vectors, factor) => call("embeddingClusters", [vectors, factor]) as Promise<NaturalClusters>,
@@ -171,7 +174,7 @@ export interface TdaPool extends TdaWorker {
 
 type Computation = Exclude<keyof TdaWorker, "terminate">;
 const computations: readonly Computation[] = [
-  "mapperGraph", "ripsPersistence", "cubicalPersistence", "cubicalPersistence3d", "naturalClusters",
+  "compareImages", "mapperGraph", "ripsPersistence", "cubicalPersistence", "cubicalPersistence3d", "naturalClusters",
   "embeddingClusters", "periodicity", "detectRegimeChanges", "wasserstein", "bottleneck", "persistenceImage",
 ];
 

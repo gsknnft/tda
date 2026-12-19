@@ -7,7 +7,11 @@ export {
   bars, bettiAt, bettiCurve, landscape, lifetime, linspace, mostPersistent, persistentEntropy, significant,
   totalPersistence, type Bar,
 } from "./diagram.js";
-export { bottleneck, wasserstein } from "./matching.js";
+export { bottleneck, wasserstein, wassersteinMatching, type BarMatch } from "./matching.js";
+export {
+  compareImages, comparisonToCSV, diagramFromJSON, diagramToCSV, diagramToJSON,
+  type FeatureChange, type FeaturePlace, type ImageComparison, type ImageComparisonOptions, type PortableDiagram,
+} from "./compare.js";
 export { persistenceImage, type PersistenceImageOptions, type PersistenceWeight } from "./persistence-image.js";
 export {
   delayEmbedding, detectRegimeChanges, periodicity, topologicalChanges, topologicalDrift,

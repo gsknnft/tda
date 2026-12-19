@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `compareImages(original, copy, options?)`: does a compressed, resized, segmented or edited copy keep the image's shapes? Bars above a noise floor are matched optimally and reported as kept, lost or gained, with pixel and fractional places in each image (sizes may differ). `topologyChanged` summarises it. Also on the worker. Two test fixtures: lossy averaging that breaks a one-pixel bridge (one gained component, located on the bridge), and per-pixel noise that leaves the topology intact.
+- `wassersteinMatching(a, b, p)`: the Wasserstein distance with an optimal matching (which bar became which; which were lost or gained). `wasserstein` and `bottleneck` return the same values as before (checked bit for bit on 6,000 random comparisons).
+- Portable diagrams: `diagramToJSON` / `diagramFromJSON` (death `null` for infinity), `diagramToCSV` (`inf`), `comparisonToCSV`. Checked loading in Python with NumPy and GUDHI.
 - Worker pools reject repeated Worker objects. Failed matrix packing rejects the request without consuming an in-flight slot.
 - Wasserstein rejects a zero caused by floating-point underflow when the input diagrams are not equal.
 - Wasserstein counts candidates, then fills compressed rows directly: no intermediate growable edge arrays. Matching order and the metric are unchanged.

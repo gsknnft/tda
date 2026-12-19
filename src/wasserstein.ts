@@ -82,6 +82,20 @@ export function finiteWassersteinCost(
   p: number,
   scale = 1,
 ): number {
+  return finiteWassersteinMatching(a, b, p, scale).total;
+}
+
+/**
+ * The optimal matching itself: `toB[i]` is the index in `b` matched to `a[i]`, or -1 for the
+ * diagonal (b's points that no `a` point reaches go to the diagonal). `total` is the sum of
+ * cost^p over it, as in finiteWassersteinCost.
+ */
+export function finiteWassersteinMatching(
+  a: readonly { birth: number; death: number }[],
+  b: readonly { birth: number; death: number }[],
+  p: number,
+  scale = 1,
+): { total: number; toB: Int32Array } {
   const toPoint = (x: { birth: number; death: number }): Point => ({ b: x.birth, d: x.death,
     h: Number.isFinite(x.death - x.birth) ? (x.death - x.birth) / 2 : x.death / 2 - x.birth / 2 });
   const A = a.map(toPoint), B = b.map(toPoint);
@@ -89,8 +103,8 @@ export function finiteWassersteinCost(
   const dA = A.map((x) => (x.h / scale) ** p), eB = B.map((x) => (x.h / scale) ** p);
   let sumE = 0;
   for (const e of eB) sumE += e;
-  if (m === 0) return sumE;
-  if (k === 0) return dA.reduce((s, x) => s + x, 0);
+  if (m === 0) return { total: sumE, toB: new Int32Array(0) };
+  if (k === 0) return { total: dA.reduce((s, x) => s + x, 0), toB: new Int32Array(m).fill(-1) };
   const cost = (x: Point, y: Point) => (Math.max(Math.abs(x.b - y.b), Math.abs(x.d - y.d)) / scale) ** p;
 
   // ---- candidate pairs: w < d + e. The point with the larger h searches; ties go to A.
@@ -242,5 +256,6 @@ export function finiteWassersteinCost(
   let total = 0;
   for (let i = 0; i < m; i++) total += rowEdge[i] === DIAG ? dA[i] : cost(A[i], B[edgeCol[rowEdge[i]]]);
   for (let j = 0; j < k; j++) if (colRow[j] === NONE) total += eB[j];
-  return total;
+  const toB = Int32Array.from(rowEdge, (s) => (s === DIAG ? -1 : edgeCol[s]));
+  return { total, toB };
 }
