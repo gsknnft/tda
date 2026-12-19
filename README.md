@@ -9,6 +9,24 @@ Find clusters in point clouds, holes in images, cavities in volumes, and
 recurring patterns in time series. `@gsknnft/tda` computes persistent homology
 in JavaScript and TypeScript, with zero runtime dependencies.
 
+## When to use it
+
+- **You need to know where a feature is.** Image bars carry the pixel where
+  they are born and die, Mapper nodes list their original rows, clusters come
+  back as labels per point. Results lead back to the data.
+- **You cannot ship WebAssembly easily.** Plain ESM: no `.wasm` asset to
+  bundle, no `wasm-unsafe-eval` in a strict Content Security Policy, no async
+  initialization. Works the same in Node, browsers and Electron.
+- **You want applied tools, not only diagrams.** Periodicity scores and regime
+  changes for signals, natural cluster counts for embeddings, persistence
+  images for machine learning, and a worker wrapper with queue limits.
+
+For the widest range of complexes (alpha, Čech, witness, zigzag,
+multiparameter) and the fastest raw Vietoris–Rips, use
+[`@topolab/tda`](https://www.npmjs.com/package/@topolab/tda), a Rust engine
+compiled to WebAssembly. [VALIDATION.md](https://github.com/gsknnft/tda/blob/main/VALIDATION.md)
+has a side-by-side benchmark with both libraries' numbers.
+
 ## Install
 
 ```sh

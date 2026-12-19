@@ -63,12 +63,48 @@ with those packages installed (and a Python environment with `gudhi`,
 `ripser` and `numpy`), then run
 `node compare.mjs <path to this build's dist/index.js>`.
 
-One run on 2026-12-19 (Windows, Node 24): `@topolab/tda` (WebAssembly) was
-5 to 25 times faster on Vietoris–Rips; this library was faster on 8-bit
-persistence images (17 ms against 31 ms). TopoJS returned a different
-diagram on one 300-point Rips input, so its timing there is not comparable.
-Bar counts alone mislead across libraries: some report zero-length bars and
-encode infinity as -1.
+### Latest run
+
+2026-12-19, Intel Core Ultra 7 155U laptop, 32 GB, Windows 11, Node 24.22.1,
+nothing else running. Each workload runs four times per library, rotating
+which library goes first; the first run is a warm-up that also checks the
+diagram against this build's, and the table shows the median of the other
+three, in milliseconds. `@topolab/tda` 0.6.0 is timed after its one-time
+`await load()`, on a point cloud prepared outside the timer. Inputs are
+seeded uniform noise. "This build" is the source after `c4ce132`.
+
+| Workload | This build | `@gsknnft/tda` 0.1.1 | `@topolab/tda` 0.6.0 |
+| --- | ---: | ---: | ---: |
+| Rips H0, 1,800 points in 3-D | 25.8 | 232.3 | 10.2 |
+| Rips H1, 300 points in 2-D | 25.9 | 31.8 | 3.2 |
+| Rips H1, 1,000 points in 2-D | 137.8 | 240.3 | 30.5 |
+| Rips H1, 2,000 points in 3-D | 949.4 | 2,116.5 | 244.1 |
+| Rips H2, 100 points in 3-D | 28.6 | 33.2 | 1.2 |
+| Rips H2, 200 points in 3-D | 92.8 | 161.2 | 4.2 |
+| Image, 256² | 43.2 | 48.9 | 9.4 |
+| Image, 1024² | 340.8 | 386.6 | 158.5 |
+| Volume, 48³ | 380.5 | 354.5 | 93.0 |
+| Volume, 128³ | 16,766 | 17,551 | not run |
+| Bottleneck, 90 bars | 2.6 | 2.4 | 0.6 |
+| Bottleneck, 1,650 bars | 213.9 | 221.3 | 49.5 |
+| Wasserstein, 90 bars | **5.9** | 4.3 | 8.6 |
+| Wasserstein, 1,650 bars | 531.1 | 452.0 | 143.1 |
+| Persistence image, 8-bit coordinates | **9.7** | 177.9 | 33.5 |
+| Persistence image, continuous | 54.4 | 164.8 | 25.9 |
+
+Where this library stands: faster on persistence images of 8-bit data and on
+small Wasserstein comparisons; within 2-4x on images and large diagram
+distances; 4-30x behind on Vietoris–Rips, widest on H2, where the WebAssembly
+engine evidently avoids enumerating every triangle (this build processes
+448,251 triangle columns for 200 points, nearly all of them apparent pairs).
+The planned route there is edge collapse (Boissonnat and Pritam), which
+removes edges without changing the diagram, before the reduction.
+
+`@manohar_maharshi/topojs` 1.2 returned a different diagram from the other
+libraries on the 300-point Rips input and the 256² image, so its timings are
+not listed. Bar counts alone mislead across libraries: some report
+zero-length bars and some encode infinity as -1; the check compares sorted
+(dim, birth, death) rows of positive length.
 
 ## Resource controls and residual risk
 
