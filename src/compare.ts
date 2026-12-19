@@ -36,7 +36,10 @@ export interface ImageComparisonOptions extends CubicalOptions {
    * Default: 5% of the combined value range of both images.
    */
   noiseFloor?: number;
-  /** A kept feature whose birth or death moved by more than this is reported as changed. Default: the noise floor. */
+  /**
+   * A kept feature whose birth or death moved by more than this counts as moved. Default: the noise floor.
+   * The bar that never dies (the darkest value) is never counted as moved: it marks a pixel value, not a shape.
+   */
   tolerance?: number;
   /** Wasserstein order for the matching. Default 2. */
   p?: number;
@@ -123,7 +126,7 @@ export function compareImages(
     for (const m of matches) {
       if (m.a >= 0 && m.b >= 0) {
         kept++;
-        if (m.cost > tolerance) moved++;
+        if (m.cost > tolerance && Number.isFinite(da[m.a].death)) moved++;
         features.push({ dim, status: "kept", a: place(da[m.a], A.width, A.height), b: place(db[m.b], B.width, B.height), shift: m.cost });
       } else if (m.a >= 0) {
         lost++;

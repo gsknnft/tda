@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Studio: Shape check (`/lab`). Drop an original and a copy, or use the two samples (the test fixtures); lost, gained and moved features are marked where they sit, with a plain-language table and CSV/JSON export. Checked in headless Chrome with real PNG and JPEG files: at JPEG quality 0.9 it finds the weak point where the one-pixel bridge broke.
+- `compareImages` never counts the bar that never dies as moved: it tracks the darkest value, not a shape.
 - `compareImages(original, copy, options?)`: does a compressed, resized, segmented or edited copy keep the image's shapes? Bars above a noise floor are matched optimally and reported as kept, lost or gained, with pixel and fractional places in each image (sizes may differ). `topologyChanged` summarises it. Also on the worker. Two test fixtures: lossy averaging that breaks a one-pixel bridge (one gained component, located on the bridge), and per-pixel noise that leaves the topology intact.
 - `wassersteinMatching(a, b, p)`: the Wasserstein distance with an optimal matching (which bar became which; which were lost or gained). `wasserstein` and `bottleneck` return the same values as before (checked bit for bit on 6,000 random comparisons).
 - Portable diagrams: `diagramToJSON` / `diagramFromJSON` (death `null` for infinity), `diagramToCSV` (`inf`), `comparisonToCSV`. Checked loading in Python with NumPy and GUDHI.

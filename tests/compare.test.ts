@@ -29,7 +29,7 @@ describe("compareImages: the two fixtures", () => {
     const original = ring(), copy = withNoise(original, 6, 7);
     let changed = 0;
     for (let i = 0; i < original.data.length; i++) if (copy.data[i] !== original.data[i]) changed++;
-    expect(changed).toBe(original.data.length); // every pixel differs
+    expect(changed).toBeGreaterThan(0.45 * original.data.length); // noise clamped at white leaves the rest
     const result = compareImages(original, copy);
     expect(result.topologyChanged).toBe(false);
     expect(result.features.map(f => [f.dim, f.status])).toEqual([[0, "kept"], [1, "kept"]]);

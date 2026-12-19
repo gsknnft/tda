@@ -1,5 +1,23 @@
 # Browser examples
 
+## Shape check
+
+Run `pnpm studio` from the repository root and open
+[Shape check](http://127.0.0.1:4188/lab). Drop an original and a copy
+(compressed, resized, segmented or edited; PNG, JPEG or WebP, analysed at up
+to 320 px), or try the two samples: a thin bridge that lossy averaging
+breaks, and a ring whose pixels all carry noise but whose shapes survive.
+Dark regions and the gaps they enclose are matched across both images with
+`compareImages`. Lost features are marked on the original, gained ones on
+the copy, moved ones on both; the table says what happened and where.
+Brightness reads luminance over white with 4-connectivity; transparency
+reads inverse alpha with 8-connectivity. The noise floor defaults to 5% of
+the value range. Export the changes as CSV, or both diagrams as JSON for
+Python and GUDHI. Nothing is uploaded.
+
+Heavy JPEG compression shows up as many short-lived regions from block
+ringing; raise the noise floor to see only the larger changes.
+
 ## Collection explorer
 
 Run `pnpm studio` from the repository root and open
