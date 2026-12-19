@@ -31,13 +31,31 @@ without the source pixels.
 
 ### Packed worker check
 
-In the barcode viewer, click the chart to scrub brightness. **Preview hole fill**
+Click a bar in the viewer or choose it from the feature list. White pixels mark
+the selected region, gold pixels mark the selected hole, and the pink box
+follows its extent. The region grows from its birth pixel. A hole is traced
+from its last pixel to fill. Scrub the slider to see the feature evolve or
+click the scale above the bars to clear selection. **Preview hole fill**
 opens Studio in another tab at the same cutoff, with the original in A and a
 temporary edit in B. Only enclosed background pixels are lowered to the cutoff.
 This can also fill intentional details such as the center of a letter O.
 Use **View barcode** on either side to inspect its feature lifetimes.
 Previews use the tab's session storage during navigation and are discarded on
 reload. They never enter the saved library. Each port has its own local library.
+
+### Review transparent layers
+
+Open [Defect review](http://127.0.0.1:4187/review) from the packed viewer
+or use the same link in Studio on port 4188. Start with the example disc,
+then open an art-engine `art-qa.alpha-defects/v2` report.json and select the
+original scanned folder or one matching PNG. Marked checkerboard copies
+cannot reproduce the alpha channel. The file picker reads files locally.
+
+The review computes persistence on full-size inverse alpha with 8-connected
+paint and 4-connected gaps. A speck is inspected just before it merges, a
+pinhole at the cutoff where it opens. The overlay requires a matching seed,
+area, contrast, dimensions and bounds. A match confirms the geometry only.
+Use the highlight toggle to judge whether the detail belongs in the artwork.
 
 Run `pnpm demo:packed` for the [image-to-barcode consumer](http://127.0.0.1:4187/).
 It builds, packs and installs the tarball in a temporary project, exercises

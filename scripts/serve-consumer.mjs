@@ -38,9 +38,11 @@ export async function serveConsumer({ scratch, installed, root, version }) {
       .replace("PACKAGE_VERSION", version);
   const barcode = render("demo/barcode.html");
   const compare = render("studio/index.html");
+  const review = render("studio/review.html");
   const page = studio ? compare : barcode;
   const html = "text/html; charset=utf-8";
   const assets = new Map([
+    ["/review", { body: review, mime: html }],
     ["/barcode", { body: barcode, mime: html }],
     ["/compare", { body: compare, mime: html }],
   ]);
@@ -48,9 +50,12 @@ export async function serveConsumer({ scratch, installed, root, version }) {
     const hash = createHash("sha256")
       .update(page)
       .update(barcode)
+      .update(review)
       .update(compare);
     for (const [name, mime] of Object.entries({
       "app.js": "text/javascript",
+      "review.js": "text/javascript",
+      "features.js": "text/javascript",
       "model.js": "text/javascript",
       "handoff.js": "text/javascript",
       "style.css": "text/css",

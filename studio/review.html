@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Defect review · TDA Studio</title>
+  <link rel="stylesheet" href="/style.css" />
+  <!-- imports -->
+  <style>
+    a {
+      color: var(--a);
+      font-size: 15px;
+    }
+    aside button,
+    select {
+      width: 100%;
+      margin: 6px 0;
+    }
+    select {
+      font: inherit;
+      padding: 8px;
+      border-radius: 7px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      background: repeating-conic-gradient(#33434e 0 25%, #40515a 0 50%) 0/20px
+        20px;
+    }
+    #zoom {
+      image-rendering: pixelated;
+    }
+    #review .pair canvas {
+      background: repeating-conic-gradient(#33434e 0 25%, #40515a 0 50%) 0/20px
+        20px;
+      height: auto;
+      aspect-ratio: 1;
+    }
+    #path {
+      overflow-wrap: anywhere;
+    }
+    #result {
+      color: var(--a);
+    }
+    #markers {
+      flex: none;
+      min-width: auto;
+    }
+    @media (max-width: 880px) {
+      #review aside {
+        order: 0;
+      }
+    }
+  </style>
+  <body id="review">
+    <header>
+      <img src="/icon.svg" width="36" alt="" /><strong>TDA Studio</strong>
+      <a href="/barcode">Barcode</a><a href="/compare">Compare</a
+      ><span id="status" role="status">Local review</span>
+    </header>
+    <div class="workspace">
+      <aside>
+        <h2>Layer QA</h2>
+        <button class="primary" id="load">Open report.json</button>
+        <input hidden id="report" type="file" accept=".json" />
+        <button id="folder">Choose layer folder</button>
+        <input hidden type="file" id="layers" webkitdirectory multiple />
+        <button id="one">Choose one PNG</button>
+        <input hidden type="file" id="png" accept="image/png" />
+        <p>
+          Use the original PNGs from the scan. Boxed copies have lost their
+          transparency.
+        </p>
+        <p id="total"></p>
+        <select id="filter" aria-label="Filter defects">
+          <option value="">All findings</option>
+          <option value="speck">Specks</option>
+          <option value="pinhole">Pinholes</option>
+        </select>
+        <select id="list" size="9" aria-label="Findings"></select>
+        <small
+          >Files stay in this tab. Review only. No artwork is changed.</small
+        >
+      </aside>
+      <main>
+        <div class="row">
+          <h1>Defect review</h1>
+          <div>
+            <button id="prev">← Previous</button>
+            <button id="next">Next →</button>
+          </div>
+        </div>
+        <p id="path"></p>
+        <p id="metrics"></p>
+        <p id="error" role="alert"></p>
+        <div class="pair">
+          <section>
+            <h2>Layer</h2>
+            <canvas width="480" height="480" id="overview"></canvas>
+          </section>
+          <section>
+            <h2>Pixel detail</h2>
+            <canvas width="480" height="480" id="zoom"></canvas>
+          </section>
+        </div>
+        <section>
+          <label
+            ><input id="markers" type="checkbox" checked /> Highlight matched
+            pixels</label
+          >
+          <p id="result" role="status"></p>
+          <p>
+            Specks are disconnected islands of paint. Pinholes are transparent
+            gaps surrounded by paint. A match confirms the geometry. Check the
+            design before removing anything.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/review.js"></script>
+  </body>
+</html>

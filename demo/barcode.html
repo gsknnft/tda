@@ -21,6 +21,7 @@ label{display:block;font-weight:600}input{width:100%;accent-color:#13715c}strong
 <p>Raise the brightness cutoff to join regions and fill holes. Each bar runs from the moment a feature appears until it disappears.</p>
 <button id="open">Open local image</button> <button id="reset">Restore rings</button>
 <button id="compare" disabled>Preview hole fill ↗</button>
+<a href="/review" style="color:inherit;margin-left:10px">Review layer defects</a>
 <input hidden id="file" type="file" accept="image/png,image/jpeg,image/webp">
 <p id="error" role="alert"></p>
 <main>
@@ -29,9 +30,12 @@ label{display:block;font-weight:600}input{width:100%;accent-color:#13715c}strong
 </main>
 <label>Brightness cutoff · <output id="value"></output><input id="level" type="range" min="0" max="255" value="85"></label>
 <footer><strong id="counts"></strong><span id="info"></span></footer>
+<p><select id="feature" aria-label="Inspect a barcode feature" style="font:inherit;padding:6px;border-radius:8px"></select>
+<output id="detail" aria-live="polite"></output></p>
 <p>Mint shows connected regions (H0). Gold shows holes (H1). The white line marks the cutoff. Counts use all bars. The chart shows the 20 longest, including the surviving region marked ∞.</p>
-<small>Click the barcode to move the cutoff. Preview opens a temporary before-and-after comparison in Studio. Files stay local. New images fit within 240 × 240 pixels. Transparency is composited on white.</small>
+<small>Click a bar to highlight its pixels. Click the scale to scrub freely. Preview opens a temporary before-and-after comparison in Studio. Files stay local. New images fit within 240 × 240 pixels. Transparency is composited on white.</small>
 <script type="module">
+import { locate } from "/features.js";
 import { preview, receive } from "/handoff.js";
 const el = id => document.getElementById(id);
 let worker, grid, bars, longest, request = 0;
@@ -50,11 +54,23 @@ function draw() {
   src.width = width; src.height = height;
   const c = src.getContext("2d"), pixels = c.createImageData(width, height);
   data.forEach((v, i) => pixels.data.set(v <= t ? [121,238,193,255] : [19+v/6,43+v/6,47+v/6,255], i*4));
+  const selected = Number(el("feature").value);
+  const hit = locate(grid,bars,selected,t);
+  if (hit) {
+    const color = bars.dim[selected] ? [255,194,112,255] : [250,255,248,255];
+    for (const p of hit.pixels) pixels.data.set(color,p*4);
+    el("detail").textContent = hit.pixels.length+" px · seed ("+hit.seed%width+", "+Math.floor(hit.seed/width)+")";
+  } else el("detail").textContent = selected < 0 ? "" : t < bars.birth[selected] ? "Not born yet" : bars.dim[selected] ? "Hole filled" : "Region merged";
   c.putImageData(pixels, 0, 0);
   const ctx = el("image").getContext("2d"), k = 452 / Math.max(width, height);
   ctx.clearRect(0, 0, 480, 480);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(src, (480-width*k)/2, (480-height*k)/2, width*k, height*k);
+  if (hit) {
+    const [x,y,r,b] = hit.bounds;
+    ctx.strokeStyle = "#ff80ab"; ctx.lineWidth = 2;
+    ctx.strokeRect((480-width*k)/2+x*k-3,(480-height*k)/2+y*k-3,(r-x)*k+6,(b-y)*k+6);
+  }
   const totals = [0,0];
   for (let i = 0; i < bars.length; i++)
     if (bars.birth[i] <= t && bars.death[i] > t) totals[bars.dim[i]]++;
@@ -67,6 +83,9 @@ function draw() {
   for (const v of [0,64,128,192,255]) plot.fillText(v, x(v)-6, 28);
   longest.forEach((i, row) => {
     const b = bars.birth[i], d = bars.death[i], y = 50 + row*21;
+    if (i===selected) {
+      plot.strokeStyle="#ff80ab"; plot.lineWidth=2; plot.strokeRect(7,y-5,704,19);
+    }
     plot.fillStyle = bars.dim[i] ? "#ffc270" : "#79eec1";
     plot.fillText("H"+bars.dim[i],16,y+10);
     plot.globalAlpha = b <= t && t < d ? 1 : 0.35;
@@ -76,12 +95,19 @@ function draw() {
   });
   plot.fillStyle = "white"; plot.fillRect(x(t),38,2,434);
 }
+function choose(i,t) {
+  el("feature").value = i;
+  el("level").value = i < 0 ? t : Math.max(bars.birth[i], Math.min(t,bars.death[i]-1));
+  draw();
+}
 async function analyze(source, name, id) {
   const result = await worker.cubicalPersistence(source, { connectivity: 4 });
   if (id !== request) return;
   grid = { ...source, name }; bars = result.bars;
   longest = Array.from({ length: bars.length }, (_,i) => i)
     .sort((i,j) => (bars.death[j]-bars.birth[j]) - (bars.death[i]-bars.birth[i])).slice(0,20);
+  el("feature").replaceChildren(new Option("All features","-1"), ...longest.map((i,row) =>
+    new Option((row+1)+". "+(bars.dim[i]?"Hole":"Region")+" · "+bars.birth[i]+" → "+(bars.death[i]===Infinity?"∞":bars.death[i]),i)));
   el("info").textContent = name + " · " + grid.width + " × " + grid.height + " · " + bars.length + " bars";
   draw();
 }
@@ -133,10 +159,11 @@ try {
   if (check.dataset.state !== "fail") {
     check.dataset.state = "pass"; check.textContent = "PASS · packed module worker";
     el("level").oninput = draw;
+    el("feature").onchange = e => choose(Number(e.target.value),Number(el("level").value));
     el("chart").style.cursor = "crosshair";
     el("chart").onclick = e => {
-      el("level").value = Math.round((720 * e.offsetX / el("chart").clientWidth - 58) * 255 / 606);
-      draw();
+      const row = Math.floor((480*e.offsetY/el("chart").clientHeight-44)/21);
+      choose(longest[row] ?? -1,Math.round((720 * e.offsetX / el("chart").clientWidth - 58) * 255 / 606));
     };
     el("compare").disabled = false;
     el("compare").onclick = () => {
