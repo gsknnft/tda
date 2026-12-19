@@ -24,6 +24,12 @@ export interface RipsOptions {
   /** Refuse H1/H2 before building a quadratic matrix above this many unordered pairs. */
   maxPairs?: number;
   /**
+   * Use 32-bit coface heap keys when all ranks fit. Reduces heap storage,
+   * but can slow the reduction. Larger ranks retain exact Float64 storage.
+   * Off by default. Does not bound total working memory.
+   */
+  compactCofaceKeys?: boolean;
+  /**
    * Edge collapse before the reduction (Boissonnat and Pritam): drops or delays edges that a
    * neighbouring vertex dominates, which leaves every diagram unchanged and removes most of the
    * triangles. Default: on for maxDim 2, stopping early when the first edges show it gains
@@ -243,15 +249,18 @@ const earlier = (da: number, ka: number, db: number, kb: number) => da < db || (
 
 /** Min-heap of coface entries in filtration order; equal keys cancel in pairs (Z/2). */
 class CofaceHeap {
-  private keys = new Float64Array(64);
+  private keys: Uint32Array | Float64Array;
   private diams = new Float64Array(64);
   size = 0;
-  constructor(private readonly limit: number) {}
+  constructor(private readonly limit: number, private readonly narrowKeys: boolean) {
+    this.keys = narrowKeys ? new Uint32Array(64) : new Float64Array(64);
+  }
   push(key: number, diam: number) {
     if (this.size >= this.limit) throw new Error(`more than ${this.limit} coface entries: lower threshold or maxDim, or raise maxSimplices`);
     if (this.size === this.keys.length) {
       const capacity = Math.min(this.limit, this.size * 2);
-      const k = new Float64Array(capacity), d = new Float64Array(capacity);
+      const k = this.narrowKeys ? new Uint32Array(capacity) : new Float64Array(capacity);
+      const d = new Float64Array(capacity);
       k.set(this.keys); d.set(this.diams);
       this.keys = k; this.diams = d;
     }
@@ -417,7 +426,8 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   for (let c = 0; c < components; c++) add(0, 0, Infinity);
 
   const stats = { vertices: n, edges: edgeCount, removedEdges, columns: [] as number[], apparentPairs: [] as number[] };
-  const heap = new CofaceHeap(budget);
+  // Combinadic coface ranks are exact integers in [0, C(n, maxDim + 2)).
+  const heap = new CofaceHeap(budget, options.compactCofaceKeys === true && binom(n, maxDim + 2) <= 0x1_0000_0000);
 
   /** Index of s + v: vertices above v keep their position, v slots in, the rest shift down one. */
   const cofaceKey = (s: Simplex, v: number) => {
@@ -472,10 +482,33 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
       heap.push(v > a ? B3[v] + B2[a] + b : v > b ? B3[a] + B2[v] + b : base + v, diam);
     }
   };
+  // H2 has the same filtration ordering: a tetrahedron's diameter is the
+  // largest of the triangle's diameter and its three new edge lengths.
+  const B4 = dense && maxDim === 2 ? Float64Array.from({ length: n }, (_, v) => binom(v, 4)) : null;
+  const pushBand = (s: Simplex, lo: number, hi: number) => {
+    if (s.verts.length === 2) return pushEdgeBand(s, lo, hi);
+    const [a, b, c] = s.verts, ra = a * n, rb = b * n, rc = c * n;
+    const d = dense!, b4 = B4!;
+    const base = b4[a] + B3[b], tail = base + B2[c];
+    for (let v = n - 1; v >= 0; v--) {
+      if (v === a || v === b || v === c) continue;
+      const da = d[ra + v], db = d[rb + v], dc = d[rc + v];
+      let diam = s.diam;
+      if (da > diam) diam = da;
+      if (db > diam) diam = db;
+      if (dc > diam) diam = dc;
+      if (diam > threshold || diam <= lo) continue;
+      if (diam > hi) { if (diam < skipped) skipped = diam; continue; }
+      const key = v > a ? b4[v] + B3[a] + B2[b] + c :
+        v > b ? b4[a] + B3[v] + B2[b] + c :
+        v > c ? base + B2[v] + c : tail + v;
+      heap.push(key, diam);
+    }
+  };
   const pushCofaces = (s: Simplex) => {
-    if (!dense || s.verts.length !== 2) { cofaces(s, (key, diam) => heap.push(key, diam)); return; }
+    if (!dense) { cofaces(s, (key, diam) => heap.push(key, diam)); return; }
     added.push(s);
-    pushEdgeBand(s, -Infinity, upper);
+    pushBand(s, -Infinity, upper);
   };
   const nextPivot = () => {
     for (;;) {
@@ -484,7 +517,7 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
       const lower = upper, grown = origin + 2 * (skipped - origin);
       upper = grown >= skipped ? grown : skipped;
       skipped = Infinity;
-      for (const x of added) pushEdgeBand(x, lower, upper);
+      for (const x of added) pushBand(x, lower, upper);
     }
   };
 

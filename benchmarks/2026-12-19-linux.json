@@ -1,0 +1,1219 @@
+{
+  "baselineCommit": "45c5d324312ca60126f66a9b2756ecf3aab347e1",
+  "platform": "Linux x64",
+  "cpu": "AMD EPYC 9V74 cloud host",
+  "node": "24.24.0",
+  "versions": {
+    "npmTda": "0.1.1",
+    "topolab": "0.6.0",
+    "topojs": "1.2.0",
+    "gudhi": "3.13.0",
+    "ripser": "0.7.1",
+    "numpy": "2.5.5"
+  },
+  "comparison": {
+    "rips-1800-3-0": {
+      "local": {
+        "ms": [
+          25.249,
+          20.533,
+          36.193
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          247.143,
+          222.699,
+          274.349
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          11.558,
+          9.696,
+          9.378
+        ],
+        "match": true
+      }
+    },
+    "rips-300-2-1": {
+      "local": {
+        "ms": [
+          29.526,
+          15.422,
+          24.077
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          29.731,
+          32.354,
+          25.883
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          3.263,
+          4.14,
+          3.428
+        ],
+        "match": true
+      },
+      "topo": {
+        "ms": [
+          3861.722,
+          3492.775,
+          4186.424
+        ],
+        "match": false
+      }
+    },
+    "rips-1000-2-1": {
+      "local": {
+        "ms": [
+          175.743,
+          118.342,
+          167.718
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          228.365,
+          244.303,
+          289.391
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          45.783,
+          29.498,
+          26.405
+        ],
+        "match": true
+      }
+    },
+    "rips-2000-3-1": {
+      "local": {
+        "ms": [
+          1371.118,
+          1355.098,
+          1197.469
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          2159.296,
+          2460.9,
+          2371.612
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          285.695,
+          345.609,
+          294.16
+        ],
+        "match": true
+      }
+    },
+    "rips-100-3-2": {
+      "local": {
+        "ms": [
+          11.947,
+          6.032,
+          6.778
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          26.615,
+          17.387,
+          16.103
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          0.891,
+          0.813,
+          0.883
+        ],
+        "match": true
+      }
+    },
+    "rips-200-3-2": {
+      "local": {
+        "ms": [
+          19.267,
+          18.469,
+          17.85
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          65.1,
+          111.396,
+          122.028
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          2.536,
+          2.417,
+          2.578
+        ],
+        "match": true
+      }
+    },
+    "noise-256-2": {
+      "local": {
+        "ms": [
+          26.551,
+          14.155,
+          22.155
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          23.992,
+          25.364,
+          12.631
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          6.501,
+          5.927,
+          6.658
+        ],
+        "match": true
+      },
+      "topo": {
+        "ms": [
+          811.393,
+          698.768,
+          692.058
+        ],
+        "match": false
+      }
+    },
+    "noise-512-2": {
+      "local": {
+        "ms": [
+          67.092,
+          79.866,
+          50.988
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          58.792,
+          76.135,
+          70.61
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          26.185,
+          22.761,
+          24.142
+        ],
+        "match": true
+      }
+    },
+    "noise-1024-2": {
+      "local": {
+        "ms": [
+          338.474,
+          428.437,
+          506.116
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          338.962,
+          533.884,
+          541.165
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          134.248,
+          132.057,
+          123.506
+        ],
+        "match": true
+      }
+    },
+    "noise-48-3": {
+      "local": {
+        "ms": [
+          444.828,
+          368.68,
+          399.467
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          389.061,
+          367.079,
+          459.808
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          95.053,
+          127.918,
+          123.742
+        ],
+        "match": true
+      }
+    },
+    "noise-128-3": {
+      "local": {
+        "ms": [
+          20722.853,
+          20124.991,
+          20971.566
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          19193.612,
+          20155.549,
+          17210.844
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-90": {
+      "local": {
+        "ms": [
+          1.184,
+          1.01,
+          0.944
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          1.031,
+          0.915,
+          4.451
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          0.296,
+          0.346,
+          0.261
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-90": {
+      "local": {
+        "ms": [
+          2.187,
+          1.505,
+          1.255
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          2.239,
+          1,
+          0.87
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          0.506,
+          0.647,
+          0.474
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-270": {
+      "local": {
+        "ms": [
+          18.202,
+          15.889,
+          15.142
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          16.741,
+          18.4,
+          16.727
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          1.689,
+          2.446,
+          2.014
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-270": {
+      "local": {
+        "ms": [
+          6.77,
+          8.074,
+          6.72
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          6.452,
+          6.911,
+          6.669
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          2.47,
+          2.458,
+          5.236
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-660": {
+      "local": {
+        "ms": [
+          17.674,
+          19.525,
+          18.927
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          19.495,
+          19.466,
+          22.859
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          6.891,
+          8.268,
+          10.246
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-660": {
+      "local": {
+        "ms": [
+          70.191,
+          46.049,
+          54.86
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          70.75,
+          43.252,
+          49.455
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          14.349,
+          12.397,
+          12.287
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-1650": {
+      "local": {
+        "ms": [
+          126.385,
+          134.143,
+          140.414
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          132.866,
+          128.421,
+          301.146
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          31.369,
+          39.455,
+          43.5
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-1650": {
+      "local": {
+        "ms": [
+          676.313,
+          596.212,
+          556.73
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          459.991,
+          567.801,
+          543.499
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          124.226,
+          117.247,
+          157.323
+        ],
+        "match": true
+      }
+    },
+    "pixels-integer": {
+      "local": {
+        "ms": [
+          25.661,
+          11.687,
+          12.205
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          218.078,
+          216.133,
+          191.799
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          48.969,
+          47.031,
+          33.276
+        ],
+        "match": true
+      }
+    },
+    "pixels-continuous": {
+      "local": {
+        "ms": [
+          73.734,
+          84.839,
+          69.07
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          216.867,
+          191.671,
+          195.403
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          34.826,
+          49.782,
+          37.971
+        ],
+        "match": true
+      }
+    }
+  },
+  "reviewMetrics": {
+    "bottleneck-90": {
+      "local": {
+        "ms": [
+          2.407,
+          1.498,
+          1.257
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          1.821,
+          1.417,
+          1.443
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          0.295,
+          0.351,
+          0.294
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-90": {
+      "local": {
+        "ms": [
+          4.33,
+          1.697,
+          1.085
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          3.149,
+          1.888,
+          1.446
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          0.661,
+          0.634,
+          0.604
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-270": {
+      "local": {
+        "ms": [
+          17.865,
+          15.438,
+          16.508
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          16.278,
+          14.588,
+          18.18
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          2.204,
+          1.902,
+          2.184
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-270": {
+      "local": {
+        "ms": [
+          7.363,
+          7.882,
+          7.202
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          7.042,
+          7.127,
+          7.033
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          2.545,
+          2.486,
+          2.693
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-660": {
+      "local": {
+        "ms": [
+          17.699,
+          19.413,
+          18.162
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          18.176,
+          20.426,
+          18.914
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          6.741,
+          6.669,
+          6.784
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-660": {
+      "local": {
+        "ms": [
+          80.624,
+          61.096,
+          54.948
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          98.947,
+          57.011,
+          56.367
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          82.861,
+          16.454,
+          15.971
+        ],
+        "match": true
+      }
+    },
+    "bottleneck-1650": {
+      "local": {
+        "ms": [
+          180.487,
+          166.056,
+          182.531
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          137.731,
+          173.272,
+          187.117
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          30.197,
+          36.719,
+          36.79
+        ],
+        "match": true
+      }
+    },
+    "wasserstein-1650": {
+      "local": {
+        "ms": [
+          754.888,
+          553.28,
+          544.093
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          565.225,
+          568.737,
+          621.139
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          121.186,
+          122.076,
+          112.469
+        ],
+        "match": true
+      }
+    },
+    "pixels-integer": {
+      "local": {
+        "ms": [
+          12.354,
+          7.043,
+          10.373
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          210.247,
+          212.602,
+          210.673
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          36.443,
+          39.558,
+          46.442
+        ],
+        "match": true
+      }
+    },
+    "pixels-continuous": {
+      "local": {
+        "ms": [
+          116.874,
+          88.825,
+          89.052
+        ],
+        "match": true
+      },
+      "npm": {
+        "ms": [
+          219.015,
+          215.613,
+          212.399
+        ],
+        "match": true
+      },
+      "lab": {
+        "ms": [
+          50.253,
+          51.448,
+          40.321
+        ],
+        "match": true
+      }
+    }
+  },
+  "wassersteinMemory": [
+    {
+      "variant": "baseline",
+      "n": 750,
+      "kind": "dense",
+      "distance": 0.026926500664361395,
+      "ms": 5567.117048,
+      "peakRssMiB": 242.98046875,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "current",
+      "n": 750,
+      "kind": "dense",
+      "distance": 0.026926500664361395,
+      "ms": 5895.846115,
+      "peakRssMiB": 161.31640625,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "current",
+      "n": 750,
+      "kind": "dense",
+      "distance": 0.026926500664361395,
+      "ms": 5581.35316,
+      "peakRssMiB": 162.53515625,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "baseline",
+      "n": 750,
+      "kind": "dense",
+      "distance": 0.026926500664361395,
+      "ms": 5529.828906000001,
+      "peakRssMiB": 259.11328125,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "baseline",
+      "n": 750,
+      "kind": "dense",
+      "distance": 0.026926500664361395,
+      "ms": 5450.264521,
+      "peakRssMiB": 268.97265625,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "current",
+      "n": 750,
+      "kind": "dense",
+      "distance": 0.026926500664361395,
+      "ms": 5391.5055090000005,
+      "peakRssMiB": 164.8671875,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "baseline",
+      "n": 750,
+      "kind": "spread",
+      "distance": 0.5551395243222044,
+      "ms": 194.19073,
+      "peakRssMiB": 59.88671875,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "current",
+      "n": 750,
+      "kind": "spread",
+      "distance": 0.5551395243222044,
+      "ms": 101.37854100000004,
+      "peakRssMiB": 56.48828125,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "current",
+      "n": 750,
+      "kind": "spread",
+      "distance": 0.5551395243222044,
+      "ms": 165.84915999999998,
+      "peakRssMiB": 56.34375,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "baseline",
+      "n": 750,
+      "kind": "spread",
+      "distance": 0.5551395243222044,
+      "ms": 97.74930799999998,
+      "peakRssMiB": 59.02734375,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "baseline",
+      "n": 750,
+      "kind": "spread",
+      "distance": 0.5551395243222044,
+      "ms": 95.20544699999999,
+      "peakRssMiB": 58.91796875,
+      "node": "v24.24.0"
+    },
+    {
+      "variant": "current",
+      "n": 750,
+      "kind": "spread",
+      "distance": 0.5551395243222044,
+      "ms": 136.856269,
+      "peakRssMiB": 57.02734375,
+      "node": "v24.24.0"
+    }
+  ],
+  "sphereFreshProcess": [
+    {
+      "variant": "baseline",
+      "n": 180,
+      "ms": 2073.791656,
+      "peakRssMiB": 100.4453125,
+      "columns": [
+        15799,
+        916654
+      ],
+      "apparentPairs": [
+        15648,
+        915956
+      ],
+      "digest": "70a8b41311615e86"
+    },
+    {
+      "variant": "current",
+      "n": 180,
+      "ms": 537.364812,
+      "peakRssMiB": 85.5625,
+      "columns": [
+        15799,
+        916654
+      ],
+      "apparentPairs": [
+        15648,
+        915956
+      ],
+      "digest": "70a8b41311615e86"
+    },
+    {
+      "variant": "baseline",
+      "n": 250,
+      "ms": 8351.651316000001,
+      "peakRssMiB": 457.21484375,
+      "columns": [
+        30659,
+        2488733
+      ],
+      "apparentPairs": [
+        30438,
+        2487421
+      ],
+      "digest": "5bca4fdafd5a879c"
+    },
+    {
+      "variant": "current",
+      "n": 250,
+      "ms": 6876.814817,
+      "peakRssMiB": 405.8828125,
+      "columns": [
+        30659,
+        2488733
+      ],
+      "apparentPairs": [
+        30438,
+        2487421
+      ],
+      "digest": "5bca4fdafd5a879c"
+    }
+  ],
+  "standalone": {
+    "bench": [
+      "n=300 2-D H0..H1: 50 ms | bars 300/67/0 | edges 31828 | columns 31529 (apparent 100%)",
+      "n=1000 2-D H0..H1: 269 ms | bars 1000/243/0 | edges 361579 | columns 360580 (apparent 100%)",
+      "n=2000 3-D H0..H1: 1051 ms | bars 2000/1014/0 | edges 1486018 | columns 1484019 (apparent 100%)",
+      "n=100 3-D H0..H2: 18 ms | bars 100/39/6 | edges 465 | columns 366/453 (apparent 76%/87%)",
+      "n=200 3-D H0..H2: 39 ms | bars 200/83/14 | edges 1166 | columns 967/1952 (apparent 82%/90%)",
+      "cubical 256x256 noise c4: 23 ms | bars 13168/7162 | minPersistence 0.1: 41 ms, 15552 bars",
+      "cubical 256x256 noise c8: 32 ms | bars 7421/12850 | minPersistence 0.1: 35 ms, 15399 bars",
+      "cubical 256x256 terrain c4: 15 ms | bars 9440/2937 | minPersistence 0.1: 12 ms, 5 bars",
+      "cubical 256x256 terrain c8: 26 ms | bars 3071/9119 | minPersistence 0.1: 19 ms, 5 bars",
+      "cubical 512x512 noise c4: 60 ms | bars 52311/28919 | minPersistence 0.1: 65 ms, 62210 bars",
+      "cubical 512x512 noise c8: 131 ms | bars 29197/51906 | minPersistence 0.1: 71 ms, 62017 bars",
+      "cubical 512x512 terrain c4: 68 ms | bars 37212/11505 | minPersistence 0.1: 75 ms, 14 bars",
+      "cubical 512x512 terrain c8: 61 ms | bars 11817/36774 | minPersistence 0.1: 52 ms, 14 bars",
+      "cubical 1024x1024 noise c4: 591 ms | bars 209848/115908 | minPersistence 0.1: 562 ms, 249465 bars",
+      "cubical 1024x1024 noise c8: 461 ms | bars 116750/208954 | minPersistence 0.1: 664 ms, 248932 bars",
+      "cubical 1024x1024 terrain c4: 373 ms | bars 149034/47364 | minPersistence 0.1: 267 ms, 58 bars",
+      "cubical 1024x1024 terrain c8: 312 ms | bars 47982/148419 | minPersistence 0.1: 308 ms, 58 bars",
+      "cubical 2048x2048 noise c4: 4176 ms | bars 838397/464822 | minPersistence 0.1: 4544 ms, 996865 bars",
+      "cubical 2048x2048 noise c8: 4596 ms | bars 466036/837605 | minPersistence 0.1: 4290 ms, 997121 bars",
+      "cubical 2048x2048 terrain c4: 2078 ms | bars 595226/188752 | minPersistence 0.1: 1959 ms, 219 bars",
+      "cubical 2048x2048 terrain c8: 1790 ms | bars 190170/594085 | minPersistence 0.1: 2051 ms, 219 bars"
+    ],
+    "bench-h0": [
+      "19.26 ms median 49384 KiB peak RSS e00f05aee2c7ab36"
+    ],
+    "bench-fingerprints": [
+      "integer 7.04 ms median 1e9a5837c7fb88c1",
+      "continuous 69.28 ms median a8c3fa251c3ad5e1"
+    ]
+  },
+  "nativeVerified": {
+    "noise-1024-2": {
+      "ms": [
+        5268.21,
+        4795.121,
+        4664.284
+      ],
+      "bars": 325320,
+      "match": true,
+      "maxError": 0
+    },
+    "noise-128-3": {
+      "ms": [
+        28798.647,
+        32249.152,
+        31754.731
+      ],
+      "bars": 762650,
+      "match": true,
+      "maxError": 0
+    },
+    "noise-256-2": {
+      "ms": [
+        128.217,
+        201.526,
+        357.055
+      ],
+      "bars": 20205,
+      "match": true,
+      "maxError": 0
+    },
+    "noise-48-3": {
+      "ms": [
+        634.98,
+        601.971,
+        634.115
+      ],
+      "bars": 37720,
+      "match": true,
+      "maxError": 0
+    },
+    "noise-512-2": {
+      "ms": [
+        1365.528,
+        655.062,
+        661.213
+      ],
+      "bars": 81393,
+      "match": true,
+      "maxError": 0
+    },
+    "rips-100-3-2": {
+      "ms": [
+        30.077,
+        26.411,
+        32.71
+      ],
+      "bars": 143,
+      "match": true,
+      "maxError": 1.4257447666921053e-08
+    },
+    "rips-1000-2-1": {
+      "ms": [
+        260.738,
+        679.661,
+        252.538
+      ],
+      "bars": 1235,
+      "match": true,
+      "maxError": 3.7055246926431806e-09
+    },
+    "rips-1800-3-0": {
+      "ms": [
+        263.318,
+        274.205,
+        284.788
+      ],
+      "bars": 1800,
+      "match": true,
+      "maxError": 3.72519137759042e-09
+    },
+    "rips-200-3-2": {
+      "ms": [
+        126.35,
+        125.032,
+        124.049
+      ],
+      "bars": 299,
+      "match": true,
+      "maxError": 1.4888418331526765e-08
+    },
+    "rips-2000-3-1": {
+      "ms": [
+        2666.714,
+        2643.384,
+        2129.975
+      ],
+      "bars": 3005,
+      "match": true,
+      "maxError": 7.394132472970938e-09
+    },
+    "rips-300-2-1": {
+      "ms": [
+        15.674,
+        15.197,
+        15.598
+      ],
+      "bars": 368,
+      "match": true,
+      "maxError": 7.263662810119698e-09
+    }
+  },
+  "workerPool": {
+    "workers": [
+      0,
+      1,
+      2,
+      4,
+      8
+    ],
+    "availableParallelism": 9,
+    "jobs": 48,
+    "pointsPerJob": 360,
+    "ms": {
+      "1": [
+        554.3130969999997,
+        647.5696970000008,
+        587.8909029999995
+      ],
+      "2": [
+        345.22129099999984,
+        304.06074699999954,
+        382.6447479999988
+      ],
+      "4": [
+        235.44098899999972,
+        236.8011260000003,
+        240.56448799999998
+      ],
+      "8": [
+        218.8423330000005,
+        221.95529799999986,
+        223.4999029999999
+      ],
+      "main": [
+        778.449646,
+        546.0413200000003,
+        518.8638350000001
+      ]
+    }
+  },
+  "cofaceHeapWidth": [
+    {
+      "variant": "wide",
+      "n": 250,
+      "ms": 7461.0094850000005,
+      "peakRssMiB": 406.1015625,
+      "columns": [
+        30659,
+        2488733
+      ],
+      "apparentPairs": [
+        30438,
+        2487421
+      ],
+      "digest": "5bca4fdafd5a879c"
+    },
+    {
+      "variant": "narrow",
+      "n": 250,
+      "ms": 6455.580578,
+      "peakRssMiB": 344.69140625,
+      "columns": [
+        30659,
+        2488733
+      ],
+      "apparentPairs": [
+        30438,
+        2487421
+      ],
+      "digest": "5bca4fdafd5a879c"
+    }
+  ]
+}

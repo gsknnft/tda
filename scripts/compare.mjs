@@ -8,12 +8,14 @@ import { writeFileSync } from "node:fs";
 const local=await import(pathToFileURL(resolve(process.argv[2])).href);
 await lab.load();
 const output={};
+const only = process.env.TDA_COMPARE_ONLY ? new RegExp(process.env.TDA_COMPARE_ONLY) : null;
 let seed=12345;
 function random(){
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
   return seed/2**32;
 }
 const timings=(name,methods,normalize=x=>x)=>{
+  if (only && !only.test(name)) return;
   const runs=methods.map(()=>[]), checks=[];
   let reference;
   for(let i=0;i<4;i++){
@@ -27,7 +29,7 @@ const timings=(name,methods,normalize=x=>x)=>{
       else{
         const result=normalize(value);
         if(!j)reference=result;
-        checks[j]=reference.length===result.length && reference.every((x,n)=>x===result[n]||Math.abs(x-result[n])<=1e-8*Math.max(1,Math.abs(x)));
+        checks[j]=reference.length===result.length && reference.every((x,n)=>x===result[n]||(Number.isFinite(x)&&Number.isFinite(result[n])&&Math.abs(x-result[n])<=1e-8*Math.max(1,Math.abs(x))));
       }
     }
   }

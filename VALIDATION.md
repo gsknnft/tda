@@ -63,7 +63,7 @@ with those packages installed (and a Python environment with `gudhi`,
 `ripser` and `numpy`), then run
 `node compare.mjs <path to this build's dist/index.js>`.
 
-### Latest run
+### Earlier Windows run
 
 2026-12-19, Intel Core Ultra 7 155U laptop, 32 GB, Windows 11, Node 24.22.1,
 nothing else running. Each workload runs four times per library, rotating
@@ -135,3 +135,120 @@ zero-length bars and some encode infinity as -1; the check compares sorted
   rank oracles, and matching comparisons. The library comparison above is a
   single run on one machine, and no pass has tested every supported Node and
   browser version.
+
+## Public release audit: Linux, Node 24.24.0 (2026-12-19)
+
+The comparison baseline is source revision `45c5d32` versus npm `0.1.1`.
+This is a separate Linux x64 run on an AMD EPYC 9V74 cloud host, not a trend
+against the Windows laptop table above. Compare within a row. JavaScript timing
+excludes one-time WASM load and the competitor's prepared point-cloud creation;
+these are steady-state library calls, not browser first-paint measurements.
+Finite vs. essential endpoints must match before a speed result is comparable.
+The comparison script now explicitly refuses to equate a finite birth/death
+with infinity, even within the numerical tolerance.
+
+### Hardening and known limits
+
+- Production build, strict consumer check, 168 tests, and 12 runnable README
+  examples passed. The packed ESM root and worker loaded in a fresh test
+  consumer on Node 24.24.0 and the declared minimum Node 22.12.0. This is not
+  a real browser/WebGL test or an npm release.
+- A repeated Worker reference formerly reused pending-message IDs across
+  wrappers and could resolve two calls with the same result. The pool now
+  rejects it before connecting listeners. It also restores its submission
+  budget if matrix packing fails; one bad buffer cannot block later jobs.
+  Use distinct Workers and bound in-flight submissions. Count limits are
+  not byte budgets and work already queued on a worker cannot be cancelled
+  independently without a protocol change.
+- Wasserstein already uses sparse shortest augmenting paths, not dense
+  Hungarian matching. The review version counts qualifying edges and
+  fills compressed rows directly, avoiding three growable arrays. It
+  scans twice; this is a memory optimization, not a guaranteed speedup.
+- The previous Wasserstein implementation returned zero instead of 0.01
+  for `[[0, 4]]` vs. `[[0.01, 4]]` at p=2000, and zero instead of 5e-21 for
+  `[[0, 1e150], [0, 1e-20]]` vs. `[[0, 1e150]]` at p=2. The review build
+  now rejects both inputs with a RangeError rather than reporting identity.
+  The guard does not bound error in nonzero results; a more stable numerical
+  strategy still needs independent validation.
+- For Rips memory, record owner-map size, retained reduction columns,
+  peak coface heap, and tie-batch high-water separately from the input
+  matrix. For the next exact performance lane, profile heap work on
+  collapse-resistant spheres, then compare against grid/tie fixtures
+  and ordinary H1; do not assume integer ranks or more workers reduce
+  the cost of a single diagram.
+
+### Benchmark results
+
+Raw samples are in [the Linux benchmark record](benchmarks/2026-12-19-linux.json).
+All 21 JavaScript rows ran. Topolab matched on all comparable rows; the two
+TopoJS cases failed the normalized diagram comparison and are not leaderboard
+entries. A dash means this lane did not run for that method.
+
+| Workload | Baseline source (ms) | TDA 0.1.1 npm (ms) | Topolab 0.6.0 (ms) |
+| --- | ---: | ---: | ---: |
+| rips-1800-3-0 | 25.25 | 247.14 | 9.70 |
+| rips-300-2-1 | 24.08 | 29.73 | 3.43 |
+| rips-1000-2-1 | 167.72 | 244.30 | 29.50 |
+| rips-2000-3-1 | 1355.10 | 2371.61 | 294.16 |
+| rips-100-3-2 | 6.78 | 17.39 | 0.88 |
+| rips-200-3-2 | 18.47 | 111.40 | 2.54 |
+| noise-256-2 | 22.16 | 23.99 | 6.50 |
+| noise-512-2 | 67.09 | 70.61 | 24.14 |
+| noise-1024-2 | 428.44 | 533.88 | 132.06 |
+| noise-48-3 | 399.47 | 389.06 | 123.74 |
+| noise-128-3 | 20722.85 | 19193.61 | — |
+| bottleneck-90 | 1.01 | 1.03 | 0.30 |
+| wasserstein-90 | 1.50 | 1.00 | 0.51 |
+| bottleneck-270 | 15.89 | 16.74 | 2.01 |
+| wasserstein-270 | 6.77 | 6.67 | 2.47 |
+| bottleneck-660 | 18.93 | 19.50 | 8.27 |
+| wasserstein-660 | 54.86 | 49.45 | 12.40 |
+| bottleneck-1650 | 134.14 | 132.87 | 39.45 |
+| wasserstein-1650 | 596.21 | 543.50 | 124.23 |
+| pixels-integer | 12.21 | 216.13 | 47.03 |
+| pixels-continuous | 73.73 | 195.40 | 37.97 |
+
+The strongest measured result against Topolab here is the 8-bit-coordinate
+persistence image (about 3.9× faster). Topolab remained faster on continuous
+images, representative Rips rows, and distance rows. No overall speed ranking
+can be inferred. The filtered rerun in the raw data checks the revised
+Wasserstein, bottleneck, and image paths separately. The 128³ volume was run
+against the published JS package, not Topolab. The independent native checks
+matched all 11 datasets: exact endpoints on five GUDHI cubical cases (including
+762,650 positive-length bars at 128³), and at most 1.49e-8 endpoint error on
+six Ripser Rips cases.
+
+### Memory and read experiments
+
+- Dense Wasserstein (750 bars per side, p=2): median whole-process peak RSS
+  **259 → 163 MiB**, equal distance `0.026926500664361395`. Three separate
+  processes per build, alternating order. Median time was roughly unchanged;
+  the spread-out fixture saved little memory and was timing-noisy.
+- Fibonacci-sphere H2: the review build lazily queues only the diameter
+  bands that can contain the next pivot, now for triangle cofaces as well as
+  edge cofaces. The 180/250-point process checks produced identical full-result
+  digests and column counts. In a separate four-sample alternating comparison,
+  the 180-point sphere was 956 → 568 ms, the 250-point sphere 8.11 → 7.23 s;
+  the cube was approximately unchanged. No general Rips or heap-memory win is
+  claimed. A 250-point profile had about 2.49 million H2 columns, yet most
+  CPU samples were in the heap and coface code rather than the outer scan.
+  Instrumentation showed an H2 high-water mark of about 15.9 million heap
+  entries with or without diameter bands (256 MiB across two Float64 arrays).
+  Storing coface keys in uint32 when the combinadic bound permits leaves
+  diameters at full precision and reduces that heap capacity to 192 MiB.
+  A fresh 250-point run reduced total peak RSS from 406 to 345 MiB
+  against the banded build, with the same result digest and counts.
+  Repeated timings were mixed and sometimes slower, so this is opt-in via
+  `compactCofaceKeys: true`. Wider keys fall back to Float64; no input
+  distance matrix is re-encoded.
+- Reproduce with `bench-rips-sphere.mjs` and `bench-wasserstein-memory.mjs`
+  after building. Pass the prior dist file to run it against the same fixture.
+  Use `TDA_COMPARE_ONLY` in a fresh comparison directory to select named rows.
+
+### Pool throughput
+
+`bench-worker-pool.mjs` tested 48 independent 360-point H1 jobs, three
+rotating repetitions after warm-up. Every result matched the sequential
+result. Median wall times were 546 ms sequential, 588 ms with one worker,
+345 ms with two, 237 ms with four, and 222 ms with eight. Four workers
+captured most of the improvement here; this is not intra-diagram speedup.

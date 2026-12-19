@@ -69,6 +69,18 @@ describe("ripsPersistence: exact diagrams", () => {
     }
   });
 
+  it("keeps wide coface keys exact above the uint32 range", () => {
+    const local = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]];
+    const isolated = Array.from({ length: 584 }, (_, i) => [100 + i * 3, 0, 0]);
+    const options = { maxDim: 2, threshold: 2, collapse: false } as const;
+    const expected = ripsPersistence(local, options);
+    const compact = ripsPersistence(local, { ...options, compactCofaceKeys: true });
+    expect(compact).toEqual(expected);
+    const result = ripsPersistence([...isolated, ...local], { ...options, compactCofaceKeys: true });
+    expect(bars(result.pairs, 2)).toEqual(bars(expected.pairs, 2));
+    expect(bars(result.pairs, 2)).toEqual([{ birth: Math.SQRT2, death: 2 }]);
+  });
+
   it("counts all tied triangles against the budget even when cleared or apparent", () => {
     const points = Array.from({ length: 8 }, () => [0]);
     const options = { maxDim: 2, keepZeroPersistence: true, maxSimplices: 56 };

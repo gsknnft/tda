@@ -109,45 +109,44 @@ export function finiteWassersteinCost(
     }
     return lo;
   };
-  const pairRow: number[] = [], pairCol: number[] = [], pairCost: number[] = [];
-  const consider = (i: number, j: number) => {
-    const w = cost(A[i], B[j]);
-    if (w < dA[i] + eB[j]) {
-      pairRow.push(i);
-      pairCol.push(j);
-      pairCost.push(w - eB[j]);
+  // Count then fill contiguous rows directly. Revisit geometric candidates rather
+  // than holding three growable arrays and a second copy of every edge at once.
+  const scan = (emit: (i: number, j: number, cost: number) => void) => {
+    const consider = (i: number, j: number) => {
+      const w = cost(A[i], B[j]);
+      if (w < dA[i] + eB[j]) emit(i, j, w - eB[j]);
+    };
+    for (let i = 0; i < m; i++) {
+      const p0 = A[i], r = reach * p0.h;
+      if (r === 0) continue;
+      for (let t = lowerBound(sortedB.births, p0.b - r); t < k && sortedB.births[t] <= p0.b + r; t++) {
+        const j = sortedB.order[t];
+        if (B[j].h <= p0.h && Math.abs(B[j].d - p0.d) <= r) consider(i, j);
+      }
+    }
+    for (let j = 0; j < k; j++) {
+      const q = B[j], r = reach * q.h;
+      if (r === 0) continue;
+      for (let t = lowerBound(sortedA.births, q.b - r); t < m && sortedA.births[t] <= q.b + r; t++) {
+        const i = sortedA.order[t];
+        if (A[i].h < q.h && Math.abs(A[i].d - q.d) <= r) consider(i, j);
+      }
     }
   };
-  for (let i = 0; i < m; i++) {
-    const p0 = A[i], r = reach * p0.h;
-    if (r === 0) continue;
-    for (let t = lowerBound(sortedB.births, p0.b - r); t < k && sortedB.births[t] <= p0.b + r; t++) {
-      const j = sortedB.order[t];
-      if (B[j].h <= p0.h && Math.abs(B[j].d - p0.d) <= r) consider(i, j);
-    }
-  }
-  for (let j = 0; j < k; j++) {
-    const q = B[j], r = reach * q.h;
-    if (r === 0) continue;
-    for (let t = lowerBound(sortedA.births, q.b - r); t < m && sortedA.births[t] <= q.b + r; t++) {
-      const i = sortedA.order[t];
-      if (A[i].h < q.h && Math.abs(A[i].d - q.d) <= r) consider(i, j);
-    }
-  }
-  // CSR by row
-  const E = pairRow.length;
   const rowStart = new Int32Array(m + 1);
-  for (let t = 0; t < E; t++) rowStart[pairRow[t] + 1]++;
+  let E = 0;
+  scan(i => { rowStart[i + 1]++; E++; });
+  if (E > 0x7fffffff) throw new RangeError("too many Wasserstein candidate edges");
   for (let i = 0; i < m; i++) rowStart[i + 1] += rowStart[i];
   const edgeCol = new Int32Array(E), edgeCost = new Float64Array(E), edgeRow = new Int32Array(E);
   {
     const fill = rowStart.slice(0, m);
-    for (let t = 0; t < E; t++) {
-      const s = fill[pairRow[t]]++;
-      edgeCol[s] = pairCol[t];
-      edgeCost[s] = pairCost[t];
-      edgeRow[s] = pairRow[t];
-    }
+    scan((i, j, w) => {
+      const s = fill[i]++;
+      edgeCol[s] = j;
+      edgeCost[s] = w;
+      edgeRow[s] = i;
+    });
   }
 
   // ---- nodes: rows 0..m-1, columns m..m+k-1, the diagonal D, the sink Z

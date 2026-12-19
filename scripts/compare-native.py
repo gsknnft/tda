@@ -7,7 +7,8 @@ import gudhi
 from ripser import ripser
 
 results = {}
-for path in sorted(Path(".").glob("*.bin")):
+# Smaller fixtures finish first, leaving useful evidence even if a large run is stopped.
+for path in sorted(Path(".").glob("*.bin"), key=lambda p: (p.stat().st_size, p.name)):
     parts = path.stem.split("-")
     if parts[0] not in ("noise", "rips"):
         continue

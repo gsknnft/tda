@@ -102,8 +102,12 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
     if (!(input instanceof DistanceMatrix)) return call(fn, [input, ...rest]);
     if (failure) return Promise.reject(failure);
     if (pending.size >= maxPending) return Promise.reject(new Error("worker maxPending exceeded"));
-    const packed: PackedDistanceMatrixArg = { tda: "DistanceMatrix", ...input.toPacked() };
-    return call(fn, [packed, ...rest], [packed.distances.buffer as ArrayBuffer]);
+    try {
+      const packed: PackedDistanceMatrixArg = { tda: "DistanceMatrix", ...input.toPacked() };
+      return call(fn, [packed, ...rest], [packed.distances.buffer as ArrayBuffer]);
+    } catch (error) {
+      return Promise.reject(error);
+    }
   };
 
   return {
@@ -172,7 +176,7 @@ const computations: readonly Computation[] = [
 ];
 
 /**
- * Spread calls over several workers, each running `@gsknnft/tda/worker`: every call goes to the
+ * Spread calls over several distinct workers, each running `@gsknnft/tda/worker`: every call goes to the
  * worker with the fewest calls in flight, so independent jobs (many point clouds, windows of a
  * series, image tiles, the pairwise distances of a diagram collection) run in parallel, one per
  * core. A single diagram is still computed by one worker: the reduction is sequential.
@@ -189,6 +193,7 @@ export function workerPool(workers: readonly WorkerLike[], options: { maxPending
   if (!Array.isArray(workers) || workers.length === 0) throw new Error("workerPool needs at least one worker");
   const maxPending = options.maxPending ?? Number.MAX_SAFE_INTEGER;
   if (!Number.isSafeInteger(maxPending) || maxPending < 1) throw new Error("maxPending must be a positive safe integer");
+  if (new Set(workers).size !== workers.length) throw new Error("workerPool requires distinct workers");
   const members = workers.map(worker => wrapWorker(worker));
   const busy = members.map(() => 0);
   let inFlight = 0;
@@ -200,7 +205,12 @@ export function workerPool(workers: readonly WorkerLike[], options: { maxPending
     inFlight++;
     const settle = () => { busy[k]--; inFlight--; };
     const run = members[k][name] as (...a: unknown[]) => Promise<unknown>;
-    return run(...args).finally(settle);
+    try {
+      return run(...args).finally(settle);
+    } catch (error) {
+      settle();
+      return Promise.reject(error);
+    }
   };
   const pool = Object.fromEntries(computations.map(name => [name, route(name)])) as unknown as TdaWorker;
   return Object.assign(pool, {

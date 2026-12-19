@@ -161,7 +161,22 @@ describe("workerPool", () => {
     expect(workers.every(w => w.terminated)).toBe(true);
   });
 
+  it("does not lose a pool slot if packing fails", async () => {
+    const distances = Float64Array.of(1);
+    const input = DistanceMatrix.fromPacked({ size: 2, distances });
+    structuredClone(distances, { transfer: [distances.buffer] });
+    const worker = fakeWorker();
+    const pool = workerPool([worker], { maxPending: 1 });
+    await expect(pool.ripsPersistence(input)).rejects.toThrow();
+    expect(pool.busy).toEqual([0]);
+    const next = pool.bottleneck([], []);
+    worker.release();
+    await expect(next).resolves.toBe(0);
+  });
+
   it("rejects bad construction", () => {
+    const worker = fakeWorker();
+    expect(() => workerPool([worker, worker])).toThrow(/distinct workers/);
     expect(() => workerPool([])).toThrow(/at least one/);
     expect(() => workerPool([fakeWorker()], { maxPending: 0 })).toThrow(/maxPending/);
   });

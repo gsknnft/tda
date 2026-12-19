@@ -105,6 +105,17 @@ describe("wasserstein (sparse shortest augmenting paths)", () => {
     expect(wasserstein([{ birth: 0, death: Infinity }], [{ birth: 3, death: Infinity }], 1)).toBe(3);
   });
 
+  it("never silently identifies unequal diagrams when powers underflow", () => {
+    const wide = { birth: 0, death: 1e150 };
+    const short = { birth: 0, death: 1e-20 };
+    expect(() => wasserstein([{ birth: 0, death: 4 }], [{ birth: 0.01, death: 4 }], 2000))
+      .toThrow(/underflow/);
+    expect(() => wasserstein([wide, short], [wide], 2)).toThrow(/underflow/);
+    expect(() => wasserstein([{ birth: 0, death: Number.MIN_VALUE }], [], 2))
+      .toThrow(/underflow/);
+    expect(wasserstein([wide, short], [short, wide, { birth: 2, death: 2 }], 2000)).toBe(0);
+  });
+
   it("compares image diagrams of hundreds of bars quickly", () => {
     const img = (seed: number, size: number) => {
       const r = rng(seed);

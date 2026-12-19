@@ -205,7 +205,10 @@ console.log(wasserstein(a, b, 2));  // 1.4142135623730951
 
 Bottleneck measures the largest displacement in an optimal matching.
 Wasserstein aggregates displacement with exponent `p >= 1` (default 2).
-Unequal counts of essential bars give `Infinity`. Other summaries include
+Unequal counts of essential bars give `Infinity`. At extreme scales or large
+finite `p`, Wasserstein throws a `RangeError` if rounding would otherwise
+report zero for unequal diagrams. This does not guarantee accuracy across
+arbitrary numerical ranges. Other summaries include
 `bettiAt`, `bettiCurve`, `landscape`, `persistentEntropy` and `totalPersistence`.
 
 ## Persistence images
@@ -372,6 +375,10 @@ the calls each worker holds. In a browser, size the pool from
 `navigator.hardwareConcurrency`.
 
 ## Limits and performance
+
+For a memory-sensitive cloud, opt in to `compactCofaceKeys: true` to
+reduce coface heap storage where ranks fit in 32 bits. This can slow the
+reduction and does not bound the rest of its memory.
 
 - Homology is computed over Z/2 through H2. Alpha and Čech complexes are
   outside the current API.
