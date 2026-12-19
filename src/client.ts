@@ -10,8 +10,12 @@ import type { PackedDistanceMatrixArg, WorkerFunction, WorkerResponse } from "./
 
 /** A Web Worker or a Node worker_threads Worker running `@gsknnft/tda/worker`. */
 export interface WorkerLike {
-  /** Both Web Workers and Node workers take a transfer list as the second argument. */
-  postMessage(message: unknown, transfer?: ArrayBuffer[]): void;
+  /**
+   * Both Web Workers and Node workers take a transfer list as the second argument. It is
+   * required here (wrapWorker always passes one, `[]` when nothing moves) so that a DOM `Worker`,
+   * whose transfer-list overload requires it, type-checks as a WorkerLike.
+   */
+  postMessage(message: unknown, transfer: ArrayBuffer[]): void;
   terminate(): unknown;
   addEventListener?(type: "message", handler: (event: { data: unknown }) => void): void;
   on?(event: "message", handler: (data: unknown) => void): void;
