@@ -181,6 +181,30 @@ describe("clusters", () => {
     expect(naturalClusters([...groups, [0], [9]]).count).toBe(2);
   });
 
+  it("componentsAt matches brute-force single linkage, ties and duplicates included", () => {
+    // Every pair within eps joins; labels number clusters by first point. Integer grids make
+    // many distances tie exactly with eps, which is where a forest cut could go wrong.
+    const bruteForce = (pts: number[][], eps: number) => {
+      const dm = DistanceMatrix.fromPoints(pts);
+      const root = pts.map((_, i) => i);
+      const find = (x: number): number => (root[x] === x ? x : (root[x] = find(root[x])));
+      for (let i = 0; i < pts.length; i++)
+        for (let j = i + 1; j < pts.length; j++) if (dm.get(i, j) <= eps) root[Math.max(find(i), find(j))] = Math.min(find(i), find(j));
+      const label = new Map<number, number>();
+      return pts.map((_, i) => { const r = find(i); if (!label.has(r)) label.set(r, label.size); return label.get(r)!; });
+    };
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = rng(seed);
+      const pts = Array.from({ length: 40 }, () => [Math.floor(6 * r()), Math.floor(6 * r())]);
+      for (const eps of [0, 1, Math.SQRT2, 1.5, 2, 3]) {
+        expect(componentsAt(pts, eps)).toEqual(bruteForce(pts, eps));
+        expect(componentsAt(DistanceMatrix.fromPoints(pts), eps)).toEqual(bruteForce(pts, eps));
+      }
+      const natural = naturalClusters(pts);
+      expect(natural.labels).toEqual(bruteForce(pts, natural.scale));
+    }
+  });
+
   it("persistenceGap needs a clear jump", () => {
     const at = (...d: number[]) => d.map((death) => ({ birth: 0, death }));
     expect(persistenceGap([...at(1, 1, 1), { birth: 0, death: Infinity }])).toEqual({ count: 1, scale: 1 });

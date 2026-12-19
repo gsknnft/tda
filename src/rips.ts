@@ -34,31 +34,62 @@ export interface RipsResult {
   stats: { vertices: number; edges: number; columns: number[]; apparentPairs: number[] };
 }
 
-// Prim's forest and Kruskal's filtration have the same multiset of merge
-// weights, even on ties. Each unordered pair is measured exactly once.
-function componentsOnly(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, options: RipsOptions): RipsResult {
-  const n = input instanceof DistanceMatrix ? input.size : input.length;
-  if (!(input instanceof DistanceMatrix)) validatePoints(input);
-  const limit = options.threshold ?? Infinity;
+/** A minimum spanning forest: each vertex's tree parent and the length of the edge to it. */
+export interface SpanningForest {
+  /** Tree parent of each vertex, or -1 for the first vertex of each tree. */
+  parent: Int32Array;
+  /** Length of the edge to the parent (the H0 merge scale), Infinity for a tree's first vertex. */
+  weight: Float64Array;
+  /** Largest distance measured. */
+  diameter: number;
+  /** Pairs within `limit`. */
+  edges: number;
+}
+
+/**
+ * Prim's minimum spanning forest over edges no longer than `limit`, in linear memory: each
+ * unordered pair is measured exactly once and no distance matrix is built for a point cloud.
+ * Prim's forest and Kruskal's filtration have the same multiset of merge weights, even on
+ * ties, so the weights are the H0 deaths; and the forest's edges up to eps connect exactly the
+ * single-linkage clusters at eps.
+ */
+export function spanningForest(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, limit = Infinity): SpanningForest {
+  const matrix = input instanceof DistanceMatrix ? input : null;
+  const points = matrix ? null : (input as ArrayLike<ArrayLike<number>>);
+  if (points) validatePoints(points);
+  const n = matrix ? matrix.size : points!.length;
   const nearest = new Float64Array(n).fill(Infinity);
-  const pairs: PersistencePair[] = [];
+  const parent = new Int32Array(n).fill(-1);
+  const weight = new Float64Array(n);
   let diameter = 0, edges = 0;
   for (let step = 0, next = 0; step < n; step++) {
-    const v = next, death = nearest[v];
-    if (death > 0 || options.keepZeroPersistence) pairs.push({ dim: 0, birth: 0, death: death || 0 });
+    const v = next;
+    weight[v] = nearest[v];
     nearest[v] = -1;
     next = -1;
+    const pv = points ? points[v] : null;
     for (let j = 0; j < n; j++) {
       if (nearest[j] < 0) continue;
-      const d = input instanceof DistanceMatrix ? input.get(v, j) : euclidean(input[v], input[j]);
+      const d = matrix ? matrix.get(v, j) : euclidean(pv!, points![j]);
       if (!Number.isFinite(d)) throw new Error("distance must be finite");
-      diameter = Math.max(diameter, d);
+      if (d > diameter) diameter = d;
       if (d <= limit) {
         edges++;
-        if (d < nearest[j]) nearest[j] = d;
+        if (d < nearest[j]) { nearest[j] = d; parent[j] = v; }
       }
       if (next < 0 || nearest[j] < nearest[next]) next = j;
     }
+  }
+  return { parent, weight, diameter, edges };
+}
+
+function componentsOnly(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, options: RipsOptions): RipsResult {
+  const n = input instanceof DistanceMatrix ? input.size : input.length;
+  const { weight, diameter, edges } = spanningForest(input, options.threshold ?? Infinity);
+  const pairs: PersistencePair[] = [];
+  for (let v = 0; v < n; v++) {
+    const death = weight[v];
+    if (death > 0 || options.keepZeroPersistence) pairs.push({ dim: 0, birth: 0, death: death || 0 });
   }
   pairs.sort((a, b) => a.death - b.death);
   return {

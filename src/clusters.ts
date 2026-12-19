@@ -1,6 +1,6 @@
-import { DistanceMatrix } from "./distance.js";
-import { bars, type Bar } from "./diagram.js";
-import { ripsPersistence } from "./rips.js";
+import type { DistanceMatrix } from "./distance.js";
+import type { Bar } from "./diagram.js";
+import { spanningForest, type SpanningForest } from "./rips.js";
 
 /**
  * Connected components of the Rips complex at scale eps (single-linkage clusters).
@@ -8,25 +8,31 @@ import { ripsPersistence } from "./rips.js";
  */
 export function componentsAt(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, eps: number): number[] {
   if (!(eps >= 0)) throw new Error("eps must be a non-negative number");
-  const dm = input instanceof DistanceMatrix ? input : DistanceMatrix.fromPoints(input);
-  const n = dm.size;
-  const parent = Int32Array.from({ length: n }, (_, i) => i);
+  return cutForest(spanningForest(input, eps), eps);
+}
+
+/**
+ * Labels of the clusters at scale eps: the forest's edges of length <= eps connect exactly the
+ * single-linkage clusters. Linear memory, no distance matrix; numbered as componentsAt says.
+ */
+function cutForest({ parent, weight }: SpanningForest, eps: number): number[] {
+  const n = parent.length;
+  const root = Int32Array.from({ length: n }, (_, i) => i);
   const find = (x: number) => {
-    while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+    while (root[x] !== x) { root[x] = root[root[x]]; x = root[x]; }
     return x;
   };
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      if (dm.get(i, j) > eps) continue;
-      const a = find(i), b = find(j);
-      if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
-    }
+  for (let v = 0; v < n; v++) {
+    if (parent[v] < 0 || weight[v] > eps) continue;
+    const a = find(v), b = find(parent[v]);
+    if (a !== b) root[Math.max(a, b)] = Math.min(a, b);
   }
-  const label = new Map<number, number>();
+  const label = new Int32Array(n).fill(-1);
+  let next = 0;
   return Array.from({ length: n }, (_, i) => {
     const r = find(i);
-    if (!label.has(r)) label.set(r, label.size);
-    return label.get(r)!;
+    if (label[r] < 0) label[r] = next++;
+    return label[r];
   });
 }
 
@@ -71,10 +77,13 @@ export function persistenceGap(items: readonly Bar[], factor = 3): { count: numb
  * clear gap of the H0 barcode (see `persistenceGap`). Uniform noise stays one cluster.
  */
 export function naturalClusters(input: DistanceMatrix | ArrayLike<ArrayLike<number>>, factor = 3): NaturalClusters {
-  const dm = input instanceof DistanceMatrix ? input : DistanceMatrix.fromPoints(input);
-  if (dm.size === 0) return { count: 0, scale: 0, labels: [] };
-  const h0 = bars(ripsPersistence(dm, { maxDim: 0, keepZeroPersistence: true }).pairs, 0);
+  if (!(factor > 1)) throw new Error("factor must be greater than 1");
+  // One spanning forest gives both the H0 barcode (its edge lengths, zero-length merges
+  // included) and the labels at the chosen cut, so the pairs are measured once.
+  const forest = spanningForest(input);
+  if (forest.parent.length === 0) return { count: 0, scale: 0, labels: [] };
+  const h0: Bar[] = Array.from(forest.weight, (death) => ({ birth: 0, death }));
   const { scale } = persistenceGap(h0, factor);
-  const labels = componentsAt(dm, scale);
+  const labels = cutForest(forest, scale);
   return { count: labels.reduce((count, label) => Math.max(count, label + 1), 0), scale, labels };
 }

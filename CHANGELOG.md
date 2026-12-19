@@ -3,6 +3,7 @@
 ## Unreleased
 
 - H0-only Rips computes a minimum spanning forest in linear working memory for raw point clouds.
+- `naturalClusters` and `componentsAt` cut that spanning forest instead of building an n x n distance matrix and scanning every pair a second time. Labels are identical; memory is linear in the number of points; `naturalClusters` is 2.8-3.8x faster at 2,000-6,000 points. H0-only Rips is about 20% faster from choosing the distance function once per row.
 - Rips accepts `maxPairs` to limit the number of unordered input pairs for H1 and H2 before allocating the distance matrix. The coface heap enforces `maxSimplices` on each insertion.
 - `wrapWorker(worker, { maxPending: 4 })` rejects excess calls before copying inputs. The default has no practical queue limit.
 - Persistence images reuse Gaussian masses for 8-bit coordinates. Non-finite accumulated pixels now raise an error.
