@@ -2,6 +2,12 @@
   "name": "@gsknnft/tda",
   "version": "0.1.1",
   "author": "gsknnft",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gsknnft/tda.git"
+  },
+  "homepage": "https://github.com/gsknnft/tda#readme",
+  "bugs": "https://github.com/gsknnft/tda/issues",
   "description": "Topological data analysis for TypeScript: exact Vietoris-Rips persistent homology (H0, H1, H2), diagram distances, landscapes, periodicity and regime-change detection. Zero dependencies.",
   "license": "MIT",
   "engines": {

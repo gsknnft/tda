@@ -46,6 +46,34 @@ try {
   writeFileSync(join(scratch, "package.json"), JSON.stringify({ private: true, type: "module" }));
   sh("npm", ["install", "--engine-strict", "--no-audit", "--no-fund", "--ignore-scripts", `./${tarball}`], scratch);
   const installed = join(scratch, "node_modules", ...pkg.name.split("/"));
+  assert.deepEqual(Object.keys(manifest.dependencies ?? {}), [], "Unexpected runtime dependencies");
+  assert.deepEqual(files.filter(file => !/^package\/(?:dist\/[^/]+\.(?:js|d\.ts)|package\.json|README\.md|CHANGELOG\.md|LICENSE)$/.test(file)), [],
+    "Only distribution modules and public package documents may ship");
+  writeFileSync(join(scratch,"consumer.ts"), `
+    import { wrapWorker, type TdaWorker, ripsPersistence, type RipsResult } from "@gsknnft/tda";
+    declare const browserWorker: Worker;
+    const client: TdaWorker = wrapWorker(browserWorker, { maxPending: 2 });
+    const result: RipsResult = ripsPersistence([[1], [2]], { maxPairs: 8 });
+    const count: number = result.pairs.length;
+    const image: Promise<Float64Array> = client.persistenceImage([], {
+      birthRange: [0,1], persistenceRange: [0,1], sigma: 0.1
+    });
+  `);
+  execFileSync(process.execPath, [join(root,"node_modules/typescript/bin/tsc"), "--strict",
+    "--noEmit", "--module", "NodeNext", "--target", "ES2023", "--lib", "ES2023,DOM", "consumer.ts"],
+    { cwd:scratch,stdio:"inherit",timeout:30000 });
+  // Exercise each standalone README example as a consumer of this tarball.
+  const readme = readFileSync(join(installed, "README.md"), "utf8");
+  assert.doesNotMatch(readme, /(?:localhost|127\.0\.0\.1|workspace:|pnpm --dir)/i,
+    "Keep workspace and local server instructions in contributor documentation");
+  const examples = [...readme.matchAll(/^```js\r?\n([\s\S]*?)^```\s*$/gm)];
+  assert.ok(examples.length, "No JavaScript quick start in README");
+  for (const [index, example] of examples.entries()) {
+    const name = `readme-${index + 1}.mjs`;
+    writeFileSync(join(scratch, name), example[1]);
+    execFileSync(process.execPath, [name], { cwd: scratch, stdio: "inherit", timeout: 15000 });
+  }
+  console.log(`README ok: ${examples.length} examples`);
 
   // Every runtime import/require in the shipped JS must be a builtin or a declared dependency.
   const declared = new Set([
