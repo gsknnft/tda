@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@gsknnft/tda.svg?style=flat-square)](https://www.npmjs.com/package/@gsknnft/tda)
 [![Node Version](https://img.shields.io/node/v/@gsknnft/tda.svg?style=flat-square)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/gsknnft/tda/blob/main/LICENSE)
-[![Socket Badge](https://badge.socket.dev/npm/package/@gsknnft/tda/0.1.1)](https://socket.dev/npm/package/@gsknnft/tda)
+[![Socket Badge](https://badge.socket.dev/npm/package/@gsknnft/tda/0.2.0)](https://socket.dev/npm/package/@gsknnft/tda)
 
 Find clusters in point clouds, holes in images, cavities in volumes, and
 recurring patterns in time series. `@gsknnft/tda` computes persistent homology
@@ -304,6 +304,31 @@ Fit those choices on training data. Compute one vector per dimension and
 concatenate them in a consistent order. Lifetime weighting is the default.
 Version 0.1.1 adds `weight: "uniform"`, `weight: { power: 2 }` and
 `weight: { arctan: 0.1 }` for alternative emphasis.
+
+## Feature vectors
+
+`diagramFeatures` turns a diagram into one named, fixed-length row: for each
+dimension, the bar count, essential count, total, longest and mean lifetime
+and normalized entropy, then the Betti curve and the first landscapes on a
+grid over `range`. Every row made with the same options has the same columns,
+so rows go straight into a dataframe, scikit-learn or a JS model.
+
+```js
+import { diagramFeatures, featuresToCSV, ripsPersistence } from "@gsknnft/tda";
+
+const options = { range: [0, 2], dims: [0, 1], bins: 16, levels: 2 };
+const square = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const { values, names } = diagramFeatures(ripsPersistence(square).pairs, options);
+console.log(values.length, names.slice(0, 3).join(" "));
+// 108 h0.count h0.essential h0.total_persistence
+const csv = featuresToCSV([values], names, ["square"]); // header, then one labelled row
+```
+
+Pick `range` once for the whole dataset (`[0, 255]` for 8-bit images, or
+the largest scale you care about for point clouds): it fixes what each
+column means. Statistics use every finite bar; the curves see only the
+range, with essential bars running to its top. `featureNames(options)`
+gives the columns without computing anything.
 
 ## Clustering and embeddings
 

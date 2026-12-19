@@ -12,6 +12,7 @@ export {
   compareImages, comparisonToCSV, diagramFromJSON, diagramToCSV, diagramToJSON,
   type FeatureChange, type FeaturePlace, type ImageComparison, type ImageComparisonOptions, type PortableDiagram,
 } from "./compare.js";
+export { diagramFeatures, featureNames, featuresToCSV, type FeatureOptions } from "./features.js";
 export { persistenceImage, type PersistenceImageOptions, type PersistenceWeight } from "./persistence-image.js";
 export {
   delayEmbedding, detectRegimeChanges, periodicity, topologicalChanges, topologicalDrift,

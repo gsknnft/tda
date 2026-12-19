@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-19)
 
+- `diagramFeatures(pairs, { range, dims?, bins?, levels? })`: one named, fixed-length row per diagram for models and tables. Per dimension: count, essential count, total/max/mean lifetime, normalized entropy, the Betti curve and landscapes on a grid over a shared range. `featureNames(options)` lists the columns; `featuresToCSV(rows, names, labels?)` writes them. A test separates noisy circles from uniform blobs with a nearest-centroid rule on these vectors.
 - Studio: Shape check (`/lab`). Drop an original and a copy, or use the two samples (the test fixtures); lost, gained and moved features are marked where they sit, with a plain-language table and CSV/JSON export. Checked in headless Chrome with real PNG and JPEG files: at JPEG quality 0.9 it finds the weak point where the one-pixel bridge broke.
 - `compareImages` never counts the bar that never dies as moved: it tracks the darkest value, not a shape.
 - `compareImages(original, copy, options?)`: does a compressed, resized, segmented or edited copy keep the image's shapes? Bars above a noise floor are matched optimally and reported as kept, lost or gained, with pixel and fractional places in each image (sizes may differ). `topologyChanged` summarises it. Also on the worker. Two test fixtures: lossy averaging that breaks a one-pixel bridge (one gained component, located on the bridge), and per-pixel noise that leaves the topology intact.
