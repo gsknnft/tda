@@ -171,6 +171,17 @@ describe("ripsPersistence: agrees with brute-force homology", () => {
     }
   });
 
+  it("integer grids (exact ties at every scale): point input equals its distance matrix", () => {
+    for (let seed = 300; seed < 312; seed++) {
+      const r = rng(seed);
+      const points = Array.from({ length: 8 }, () => [Math.floor(3 * r()), Math.floor(3 * r()), Math.floor(2 * r())]);
+      const dm = DistanceMatrix.fromPoints(points);
+      check(dm);
+      for (const options of [{ maxDim: 1 }, { maxDim: 2, threshold: dm.diameter() }, { maxDim: 1, keepZeroPersistence: true }])
+        expect(ripsPersistence(points, options)).toEqual(ripsPersistence(dm, options));
+    }
+  });
+
   it("tied dissimilarities across diameter batches", () => {
     for (let seed = 200; seed < 210; seed++) {
       const r = rng(seed);

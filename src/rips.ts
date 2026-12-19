@@ -200,29 +200,63 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
   const maxPairs = options.maxPairs ?? Number.MAX_SAFE_INTEGER;
   if (!Number.isSafeInteger(maxPairs) || maxPairs < 0) throw new Error("maxPairs must be a non-negative safe integer");
   if (n * (n - 1) / 2 > maxPairs) throw new Error("Rips exceeds maxPairs, use landmarks or a smaller cloud");
-  const dm = input instanceof DistanceMatrix ? input : DistanceMatrix.fromPoints(input);
-  const threshold = options.threshold ?? dm.enclosingRadius();
   const pairs: PersistencePair[] = [];
   const add = (dim: number, birth: number, death: number) => {
     if (keepZero || death > birth) pairs.push({ dim, birth, death });
   };
 
-  // Dense copy for speed when it fits; the condensed matrix otherwise.
+  // A dense n x n copy when it fits (rows are read contiguously on the hot paths); the
+  // condensed matrix otherwise. A point cloud that fits is measured straight into the dense
+  // copy, so no condensed matrix is built and each pair is computed once.
+  let dm: DistanceMatrix | null = input instanceof DistanceMatrix ? input : null;
   const dense = n <= 4000 ? new Float64Array(n * n) : null;
-  if (dense) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) dense[i * n + j] = dense[j * n + i] = dm.get(i, j);
-  const dist = dense ? (i: number, j: number) => dense[i * n + j] : (i: number, j: number) => dm.get(i, j);
+  if (dense && dm) {
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) dense[i * n + j] = dense[j * n + i] = dm.get(i, j);
+  } else if (dense) {
+    const points = input as ArrayLike<ArrayLike<number>>;
+    validatePoints(points);
+    for (let i = 0; i < n; i++) {
+      const p = points[i];
+      for (let j = i + 1; j < n; j++) {
+        const d = euclidean(p, points[j]);
+        if (!Number.isFinite(d)) throw new Error(`distance(${i}, ${j}) = ${d} must be finite and non-negative`);
+        dense[i * n + j] = dense[j * n + i] = d;
+      }
+    }
+  } else {
+    dm ??= DistanceMatrix.fromPoints(input as ArrayLike<ArrayLike<number>>);
+  }
+  const matrix = dm;
+  const dist = dense ? (i: number, j: number) => dense[i * n + j] : (i: number, j: number) => matrix!.get(i, j);
+  let threshold = options.threshold ?? 0;
+  if (options.threshold === undefined) {
+    if (dense) {
+      // Enclosing radius (see DistanceMatrix.enclosingRadius), from the dense rows.
+      threshold = n < 2 ? 0 : Infinity;
+      for (let i = 0; i < n; i++) {
+        let far = 0;
+        for (let j = i * n, end = j + n; j < end; j++) if (dense[j] > far) far = dense[j];
+        if (far < threshold) threshold = far;
+      }
+    } else threshold = matrix!.enclosingRadius();
+  }
 
   // Count first so sparse thresholds allocate space only for retained edges.
   // Descending combinatorial index plus a stable diameter sort preserves ties.
   let edgeCount = 0;
-  for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) if (dist(i, j) <= threshold) edgeCount++;
+  if (dense) {
+    for (let j = 1; j < n; j++) for (let i = 0, row = j * n; i < j; i++) if (dense[row + i] <= threshold) edgeCount++;
+  } else {
+    for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) if (dist(i, j) <= threshold) edgeCount++;
+  }
   if (edgeCount > 0xffffffff) throw new Error("too many edges for 32-bit indices");
   const high = new Uint32Array(edgeCount), low = new Uint32Array(edgeCount);
   const diameter = new Float64Array(edgeCount);
   let pos = 0;
   for (let j = n - 1; j > 0; j--) {
+    const row = j * n;
     for (let i = j - 1; i >= 0; i--) {
-      const d = dist(i, j);
+      const d = dense ? dense[row + i] : dist(i, j);
       if (d > threshold) continue;
       high[pos] = j;
       low[pos] = i;
@@ -279,6 +313,50 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
         if (d > diam) diam = d;
       }
       if (diam <= threshold) visit(cofaceKey(s, v), diam, v);
+    }
+  };
+
+  // Hot path for H1 (most of the work): an edge's cofaces read straight from two rows of the
+  // dense matrix, with keys from binomial tables, pushed without a callback per vertex. For an
+  // edge [a, b] (a > b) the coface with v has key C(max,3) + C(mid,2) + min, the same integer
+  // cofaceKey computes (sums of integers below 2^53 are exact in any order).
+  const B2 = new Float64Array(n), B3 = new Float64Array(n);
+  for (let v = 0; v < n; v++) { B2[v] = binom(v, 2); B3[v] = binom(v, 3); }
+  //
+  // Lazy diameter bands: only the pivot (the earliest surviving coface) is ever needed, and in
+  // a dense complex most cofaces come far later. So the heap holds just the cofaces with
+  // diameter <= `upper`; later ones are skipped, remembering only the smallest (`skipped`).
+  // A surviving heap minimum is then the true pivot. If everything up to `upper` cancels, the
+  // band widens (doubling its distance from the column's own diameter, so O(log) times per
+  // column) and every column added so far is enumerated again for the new slice only. Copies
+  // of one coface have one diameter, so they always fall in the same band and still cancel.
+  let origin = 0, upper = Infinity, skipped = Infinity;
+  const added: Simplex[] = [];
+  const pushEdgeBand = (s: Simplex, lo: number, hi: number) => {
+    const vs = s.verts, a = vs[0], b = vs[1], ra = a * n, rb = b * n, base = B3[a] + B2[b], own = s.diam;
+    const d = dense!;
+    for (let v = n - 1; v >= 0; v--) {
+      const da = d[ra + v], db = d[rb + v];
+      let diam = da > own ? da : own;
+      if (db > diam) diam = db;
+      if (diam > threshold || diam <= lo || v === a || v === b) continue;
+      if (diam > hi) { if (diam < skipped) skipped = diam; continue; }
+      heap.push(v > a ? B3[v] + B2[a] + b : v > b ? B3[a] + B2[v] + b : base + v, diam);
+    }
+  };
+  const pushCofaces = (s: Simplex) => {
+    if (!dense || s.verts.length !== 2) { cofaces(s, (key, diam) => heap.push(key, diam)); return; }
+    added.push(s);
+    pushEdgeBand(s, -Infinity, upper);
+  };
+  const nextPivot = () => {
+    for (;;) {
+      const piv = heap.pivot();
+      if (piv || skipped === Infinity) return piv;
+      const lower = upper, grown = origin + 2 * (skipped - origin);
+      upper = grown >= skipped ? grown : skipped;
+      skipped = Infinity;
+      for (const x of added) pushEdgeBand(x, lower, upper);
     }
   };
 
@@ -349,11 +427,14 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
     }
     // Full reduction: add owners' columns until the pivot is new (or nothing is left).
     heap.clear();
-    cofaces(s, (key, diam) => heap.push(key, diam));
+    added.length = 0;
+    origin = upper = s.diam;
+    skipped = Infinity;
+    pushCofaces(s);
     const extra = new Map<number, Simplex>();
     const toggle = (x: Simplex) => { if (extra.has(x.key)) extra.delete(x.key); else extra.set(x.key, x); };
     for (;;) {
-      const piv = heap.pivot();
+      const piv = nextPivot();
       if (!piv) { add(dim, s.diam, Infinity); break; }
       const o = lookup(dim, piv.key, piv.diam);
       if (!o) {
@@ -362,7 +443,7 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
         break;
       }
       for (const x of [o.simplex, ...o.extra]) {
-        cofaces(x, (key, diam) => heap.push(key, diam));
+        pushCofaces(x);
         toggle(x);
       }
     }
@@ -377,7 +458,12 @@ export function ripsPersistence(input: DistanceMatrix | ArrayLike<ArrayLike<numb
       if (clearedEdges[e]) continue;
       const a = high[e], b = low[e], diam = diameter[e];
       let v = n - 1;
-      while (v >= 0 && (v === a || v === b || dist(a, v) > diam || dist(b, v) > diam)) v--;
+      if (dense) {
+        const ra = a * n, rb = b * n;
+        while (v >= 0 && (v === a || v === b || dense[ra + v] > diam || dense[rb + v] > diam)) v--;
+      } else {
+        while (v >= 0 && (v === a || v === b || dist(a, v) > diam || dist(b, v) > diam)) v--;
+      }
       if (v >= 0 && (a < v || dist(b, v) < diam) && (b < v || dist(a, v) < diam)) {
         apparent++;
         if (maxDim === 1) {
