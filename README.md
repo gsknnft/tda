@@ -324,7 +324,7 @@ promises are rejected.
 - Exact diagram matching can be expensive for dense diagrams. Filter short
   bars only when their removal is appropriate for your analysis.
 
-[Source and tests](https://github.com/gsknnft/tda) · [Release notes](https://github.com/gsknnft/tda/blob/main/CHANGELOG.md)
+[Source and tests](https://github.com/gsknnft/tda) · [Release notes](https://github.com/gsknnft/tda/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/gsknnft/tda/blob/main/ROADMAP.md)
 
 ## License
 

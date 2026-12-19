@@ -264,7 +264,31 @@ export function cubicalPersistence(input: Grid | ArrayLike<ArrayLike<number>>, o
   // Neighbour steps: the first four are the sides, the last four the diagonals.
   const DX = [1, -1, 0, 0, 1, 1, -1, -1];
   const DY = [0, 0, 1, -1, 1, -1, 1, -1];
-  for (let k = 0; k < n; k++) {
+  // Merge p's component with q's (q already present): the younger root dies at p.
+  const merge = (p: number, root: number, q: number) => {
+    const other = find(parent, q);
+    if (other === root) return root;
+    const otherOlder = rank[other] < rank[root];
+    const young = otherOlder ? root : other;
+    const old = otherOlder ? other : root;
+    // the young root is p itself on p's first merge: a zero-length bar, skipped cheaply
+    if (young !== p || keepZero) push(0, young, p);
+    parent[young] = old;
+    return old;
+  };
+  if (connectivity === 4) {
+    // The default, unrolled: the four side neighbours, in the same order as DX/DY below.
+    for (let k = 0; k < n; k++) {
+      const p = order[k];
+      const x = p % w;
+      parent[p] = p;
+      let root = p;
+      if (x + 1 < w && parent[p + 1] >= 0) root = merge(p, root, p + 1);
+      if (x > 0 && parent[p - 1] >= 0) root = merge(p, root, p - 1);
+      if (p + w < n && parent[p + w] >= 0) root = merge(p, root, p + w);
+      if (p >= w && parent[p - w] >= 0) root = merge(p, root, p - w);
+    }
+  } else for (let k = 0; k < n; k++) {
     const p = order[k];
     const x = p % w;
     const y = (p - x) / w;
