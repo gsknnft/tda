@@ -56,6 +56,7 @@ export async function serveConsumer({ scratch, installed, root, version }) {
       "app.js": "text/javascript",
       "review.js": "text/javascript",
       "features.js": "text/javascript",
+      "decisions.js": "text/javascript",
       "model.js": "text/javascript",
       "handoff.js": "text/javascript",
       "style.css": "text/css",

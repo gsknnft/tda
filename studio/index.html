@@ -13,7 +13,9 @@
       <img src="/icon.svg" width="36" alt="" /><strong>TDA Studio</strong
       ><span id="status" role="status">Starting worker…</span>
       <button id="save" disabled>Export report ↓</button>
-      <a href="/review" style="color:var(--a);font-size:14px">Review defects</a>
+      <a href="/review" style="color: var(--a); font-size: 14px"
+        >Review defects</a
+      >
     </header>
     <div class="workspace">
       <aside>
@@ -56,7 +58,7 @@
           </section>
         </div>
         <section class="timeline">
-          <div class="row" style="margin-bottom:12px">
+          <div class="row" style="margin-bottom: 12px">
             <button id="barcode0">A · View barcode ↗</button>
             <button id="barcode1">B · View barcode ↗</button>
           </div>
@@ -92,9 +94,23 @@
         <details open>
           <summary>Structural fingerprint · <span id="score"></span></summary>
           <p>
-            Overlap of lifetime-weighted persistence images across all cutoffs.
-            A high score means similar feature lifetimes. It cannot tell where
-            those features are.
+            <label
+              >Feature weighting
+              <select id="weight" style="padding: 6px; max-width: 100%">
+                <option value="lifetime">Lifetime · default</option>
+                <option value="uniform">
+                  Uniform · count every feature equally
+                </option>
+                <option value="power">
+                  Squared · emphasize lasting features
+                </option>
+                <option value="arctan">Arctan · limit the longest bars</option>
+              </select>
+            </label>
+          </p>
+          <p>
+            Overlap of persistence images across all cutoffs. A high score means
+            similar feature lifetimes. It cannot tell where those features are.
           </p>
           <p>
             Dark pixels enter first. Regions join along shared edges. Holes are

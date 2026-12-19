@@ -91,21 +91,30 @@ export function enclosed({ width: w, height: h, data }, level) {
   }
   return { mask, count };
 }
-export async function analyze(client, grid) {
+export const weights = {
+  lifetime: "lifetime",
+  uniform: "uniform",
+  power: { power: 2 },
+  arctan: { arctan: 1 / 32 },
+};
+
+export async function analyze(client, grid, mode = "lifetime", previous) {
   const { width, height, data } = grid;
-  const { pairs } = await client.cubicalPersistence(
-    { width, height, data },
-    { connectivity: 4 },
-  );
+  const { pairs } =
+    previous ??
+    (await client.cubicalPersistence(
+      { width, height, data },
+      { connectivity: 4 },
+    ));
   const images = await Promise.all(
     [0, 1].map((dim) =>
       client.persistenceImage(
         pairs.filter((p) => p.dim === dim && Number.isFinite(p.death)),
-        imageOptions,
+        { ...imageOptions, weight: weights[mode] },
       ),
     ),
   );
-  return { counts: curves(pairs), images, pairs };
+  return { counts: previous?.counts ?? curves(pairs), images, pairs, mode };
 }
 
 // An eroded rim opens a path from the inner basin to the exterior.

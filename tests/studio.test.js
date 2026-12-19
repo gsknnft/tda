@@ -1,5 +1,23 @@
 import { expect, test } from "vitest";
 import * as tda from "../src/index.ts";
+import { weights } from "../studio/model.js";
+
+test("changing weights reuses the diagram and leaves the slice counts unchanged", async () => {
+  const grid = specimen("rim");
+  const original = await analyze(tda, grid);
+  for (const mode of Object.keys(weights)) {
+    const next = await analyze(
+      { persistenceImage: tda.persistenceImage },
+      grid,
+      mode,
+      original,
+    );
+    expect(next.counts).toBe(original.counts);
+    expect(next.pairs).toBe(original.pairs);
+    if (mode === "lifetime") expect(next.images).toEqual(original.images);
+    else expect(next.images).not.toEqual(original.images);
+  }
+});
 import { snapshot, restore } from "../studio/handoff.js";
 import { fillHoles } from "../studio/model.js";
 

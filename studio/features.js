@@ -39,14 +39,17 @@ export function locate(grid, bars, i, t, connectivity = 4) {
 
 export function findings(report) {
   if (
-    report?.version !== "art-qa.alpha-defects/v2" ||
+    !["art-qa.alpha-defects/v2", "art-qa.alpha-defects/v3"].includes(
+      report?.version,
+    ) ||
     !Array.isArray(report.rows)
   )
-    throw Error("Choose an art-engine alpha defects v2 report.json.");
+    throw Error("Choose an art-engine alpha defects v2 or v3 report.json.");
   return report.rows.flatMap((row) => {
     const [w, h] = row.size;
     if (
       typeof row.path !== "string" ||
+      (row.sha256 !== undefined && !/^[0-9a-f]{64}$/.test(row.sha256)) ||
       ![w, h].every((n) => Number.isSafeInteger(n) && n > 0)
     )
       throw Error("Invalid layer metadata.");
@@ -64,6 +67,8 @@ export function findings(report) {
         throw Error("Invalid defect coordinates.");
       return {
         path: row.path,
+        sha256: row.sha256,
+        decision: row.sha256 ? d.decision : undefined,
         width: w,
         height: h,
         kind: d.kind,

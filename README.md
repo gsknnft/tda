@@ -23,7 +23,10 @@ IndexedDB, scaled to fit 320 × 320 without upscaling, with alpha over white.
 The × button deletes a stored copy. Browser site-data clearing also removes them.
 
 The score compares finite bars in one dimension using continuous Dice overlap
-of two 20 × 20 lifetime-weighted persistence images (both axes 0–255, sigma 10).
+of two 20 × 20 persistence images (both axes 0–255, sigma 10). The default
+weight is lifetime. Uniform gives each bar equal weight, squared emphasizes
+long-lived features, and arctan uses atan(lifetime / 32). The selector reuses
+the diagrams and the exported comparison records the weight.
 Two empty images have no score. Similarity ignores location and can change
 with image resolution or contrast. Use comparable inputs. JSON reports include
 names, dimensions, curves, fingerprints and bars (infinite death as `"Infinity"`),
@@ -47,7 +50,7 @@ reload. They never enter the saved library. Each port has its own local library.
 
 Open [Defect review](http://127.0.0.1:4187/review) from the packed viewer
 or use the same link in Studio on port 4188. Start with the example disc,
-then open an art-engine `art-qa.alpha-defects/v2` report.json and select the
+then open an art-engine `art-qa.alpha-defects/v2` or v3 report.json and select the
 original scanned folder or one matching PNG. Marked checkerboard copies
 cannot reproduce the alpha channel. The file picker reads files locally.
 
@@ -56,6 +59,18 @@ paint and 4-connected gaps. A speck is inspected just before it merges, a
 pinhole at the cutoff where it opens. The overlay requires a matching seed,
 area, contrast, dimensions and bounds. A match confirms the geometry only.
 Use the highlight toggle to judge whether the detail belongs in the artwork.
+
+Filter to **Pending** to advance through the queue as you mark findings.
+**Intentional** records a design choice, **Accepted** leaves a known issue
+as-is and **Needs repair** flags follow-up. Select Pending to reopen a finding.
+Decisions stay in local storage on this origin. The sample uses session memory.
+The key includes the path, PNG byte hash and feature measurements. Older
+reports without hashes need the original folder to recall decisions.
+
+**Export decisions** includes reviewed findings in this report across all
+filters. Pass the resulting JSON to `art:defects --decisions <file>` on the
+next scan. All findings remain visible. Local decisions take precedence over
+those in the report. The file contains paths and measurements, no PNG bytes.
 
 Run `pnpm demo:packed` for the [image-to-barcode consumer](http://127.0.0.1:4187/).
 It builds, packs and installs the tarball in a temporary project, exercises

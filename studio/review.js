@@ -1,7 +1,78 @@
 import { wrapWorker } from "@gsknnft/tda";
 import { findings, matchFinding } from "./features.js";
+import {
+  decisionKey,
+  exportDecisions,
+  fileHash,
+  labels,
+  statusOf,
+} from "./decisions.js";
 
 const el = (id) => document.getElementById(id);
+const decisions = new Map();
+const prefix = "tda:review:v1:";
+const hashes = new WeakMap();
+function digest(file) {
+  if (!hashes.has(file)) hashes.set(file, fileHash(file));
+  return hashes.get(file);
+}
+let volatile = false;
+function recall(d) {
+  const key = decisionKey(d);
+  if (!key || demoMode) return;
+  try {
+    const saved = localStorage.getItem(prefix + key);
+    if (labels.has(saved)) decisions.set(key, saved);
+  } catch {
+    volatile = true;
+  }
+}
+function actions(d, ready = false) {
+  for (const button of el("actions").children) {
+    button.disabled = !ready;
+    button.setAttribute(
+      "aria-pressed",
+      String(!!d && button.dataset.status === statusOf(d, decisions)),
+    );
+  }
+  el("memory").textContent = demoMode
+    ? "Practice decisions last for this session."
+    : volatile
+      ? "Browser storage unavailable. Export decisions before closing."
+      : "Decisions apply to this exact PNG and feature.";
+}
+for (const [status, label] of labels) {
+  el("queue").add(new Option(label, status));
+  const b = document.createElement("button");
+  b.dataset.status = status;
+  b.textContent = label;
+  b.onclick = () => {
+    const index = el("list").selectedIndex,
+      d = items[index],
+      key = decisionKey(d);
+    if (!key) return;
+    decisions.set(key, status);
+    if (!demoMode)
+      try {
+        localStorage.setItem(prefix + key, status);
+      } catch {
+        volatile = true;
+      }
+    filter(d, index);
+  };
+  el("actions").append(b);
+}
+el("export").onclick = () => {
+  const data = exportDecisions(all, decisions);
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "defect-decisions.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
 const worker = wrapWorker(
   new Worker(import.meta.resolve("@gsknnft/tda/worker"), { type: "module" }),
 );
@@ -14,7 +85,12 @@ ctx.arc(64, 64, 40, 0, Math.PI * 2);
 ctx.fill();
 ctx.clearRect(71, 49, 3, 3);
 ctx.fillRect(12, 20, 2, 2);
-const demo = { path: "Example · blue disc", width: 128, height: 128 };
+const demo = {
+  path: "Example · blue disc",
+  width: 128,
+  height: 128,
+  sha256: "sample",
+};
 let all = [
   {
     ...demo,
@@ -52,7 +128,28 @@ function indexFiles(list) {
   }
   files = next;
   cache = null;
-  show();
+  prepare();
+}
+let generation = 0;
+async function prepare() {
+  const run = ++generation;
+  // Older reports lack hashes. Resolve them before applying the pending filter.
+  for (const d of all) recall(d);
+  filter();
+  if (demoMode) return;
+  try {
+    const legacy = all.filter((d) => d.legacy);
+    for (const d of legacy) {
+      const file = resolve(d.path);
+      const hash = file ? await digest(file) : undefined;
+      if (run !== generation) return;
+      d.sha256 = hash;
+      recall(d);
+    }
+    if (legacy.length) filter(items[el("list").selectedIndex]);
+  } catch (e) {
+    if (run === generation) error(e);
+  }
 }
 function resolve(path) {
   if (demoMode) return sample;
@@ -130,6 +227,7 @@ async function show() {
   const token = ++revision;
   const i = el("list").selectedIndex,
     d = items[i];
+  actions(d);
   el("prev").disabled = i <= 0;
   el("next").disabled = i < 0 || i >= items.length - 1;
   for (const id of ["overview", "zoom"])
@@ -160,6 +258,13 @@ async function show() {
     return;
   }
   try {
+    if (!demoMode) {
+      const hash = await digest(file);
+      if (token !== revision) return;
+      if (d.legacy) d.sha256 = hash;
+      if (hash !== d.sha256)
+        throw Error("PNG changed since this scan. Rescan before reviewing.");
+    }
     if (cache?.file !== file) cache = { file, promise: inspect(file, d) };
     const { grid, bars, canvas } = await cache.promise;
     if (token !== revision) return;
@@ -169,6 +274,7 @@ async function show() {
         "This PNG does not reproduce the reported feature. Check the file version.",
       );
     paint(canvas, d, hit.feature);
+    actions(d, true);
     el("result").textContent =
       "Matched H" +
       bars.dim[hit.index] +
@@ -185,28 +291,42 @@ async function show() {
     }
   }
 }
-function filter() {
+function filter(previous, index = 0) {
   const kind = el("filter").value;
-  items = all.filter((d) => !kind || d.kind === kind);
-  el("total").textContent = items.length + " of " + all.length + " findings";
+  const queue = el("queue").value;
+  items = all.filter(
+    (d) =>
+      (!kind || d.kind === kind) &&
+      (!queue || statusOf(d, decisions) === queue),
+  );
+  const pending = all.filter(
+    (d) => statusOf(d, decisions) === "pending",
+  ).length;
+  el("total").textContent =
+    items.length + " of " + all.length + " findings · " + pending + " pending";
+  el("export").disabled = demoMode;
   el("list").replaceChildren(
     ...items.map(
       (d, i) =>
         new Option(
-          i +
-            1 +
+          labels.get(statusOf(d, decisions)) +
             " · " +
-            d.path.split("/").pop() +
-            " (" +
-            d.x +
-            ", " +
-            d.y +
-            ")",
+            (i +
+              1 +
+              " · " +
+              d.path.split("/").pop() +
+              " (" +
+              d.x +
+              ", " +
+              d.y +
+              ")"),
           i,
         ),
     ),
   );
-  el("list").selectedIndex = items.length ? 0 : -1;
+  el("list").selectedIndex = items.includes(previous)
+    ? items.indexOf(previous)
+    : Math.min(index, items.length - 1);
   show();
 }
 for (const [button, input] of [
@@ -220,11 +340,15 @@ el("report").onchange = async (e) => {
   e.target.value = "";
   if (!file) return;
   try {
-    all = findings(JSON.parse(await file.text()));
+    all = findings(JSON.parse(await file.text())).map((d) => ({
+      ...d,
+      legacy: !d.sha256,
+    }));
     demoMode = false;
     cache = null;
     el("filter").value = "";
-    filter();
+    el("queue").value = "";
+    prepare();
   } catch (err) {
     error(err);
   }
@@ -234,7 +358,7 @@ for (const id of ["layers", "png"])
     if (e.target.files.length) indexFiles(e.target.files);
     e.target.value = "";
   };
-el("filter").onchange = filter;
+el("filter").onchange = el("queue").onchange = () => filter();
 el("list").onchange = el("markers").onchange = show;
 for (const [id, delta] of [
   ["prev", -1],

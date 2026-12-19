@@ -8,6 +8,7 @@ import {
   specimen,
   enclosed,
   imageOptions,
+  weights,
 } from "./model.js";
 
 const el = (id) => document.getElementById(id);
@@ -58,7 +59,7 @@ function paint(canvas, grid, level, color) {
 
 function draw() {
   const pair = selected.map((grid) => results.get(grid));
-  if (pair.some((r) => !r)) return;
+  if (pair.some((r) => r?.mode !== el("weight").value)) return;
   const level = Number(el("cut").value);
   el("legend").hidden = raw || dim === 0;
   el("value").textContent = "Cutoff " + level;
@@ -194,21 +195,28 @@ async function refresh() {
   renderLibrary();
   el("jump").disabled = el("save").disabled = true;
   el("status").textContent = "Analyzing…";
+  const mode = el("weight").value;
+  el("score").textContent = "Calculating…";
   for (const grid of selected.slice()) {
-    if (!results.has(grid)) results.set(grid, await analyze(worker, grid));
-    if (token !== version) return;
+    const previous = results.get(grid);
+    if (previous?.mode !== mode) {
+      const result = await analyze(worker, grid, mode, previous);
+      if (token !== version) return;
+      results.set(grid, result);
+    }
   }
   el("status").textContent = "● Local worker" + (db ? "" : " · session only");
   el("save").disabled = false;
   draw();
 }
 
+el("weight").onchange = () => refresh().catch(error);
 el("save").onclick = () => {
   const report = {
     format: "tda-studio/1",
     cutoff: Number(el("cut").value),
     connectivity: 4,
-    imageOptions,
+    imageOptions: { ...imageOptions, weight: weights[el("weight").value] },
     dimension: dim,
     overlap: overlap(...selected.map((g) => results.get(g).images[dim])),
     comparison: selected.map(({ name, width, height }, k) => {

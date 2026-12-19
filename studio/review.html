@@ -41,6 +41,18 @@
     #result {
       color: var(--a);
     }
+    #actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    #actions button[aria-pressed="true"] {
+      outline: 2px solid var(--a);
+    }
+    #actions button[data-status="repair"] {
+      color: var(--b);
+    }
     #markers {
       flex: none;
       min-width: auto;
@@ -76,9 +88,14 @@
           <option value="speck">Specks</option>
           <option value="pinhole">Pinholes</option>
         </select>
+        <select id="queue" aria-label="Filter by review status">
+          <option value="">All decisions</option>
+        </select>
         <select id="list" size="9" aria-label="Findings"></select>
+        <button id="export" disabled>Export decisions ↓</button>
         <small
-          >Files stay in this tab. Review only. No artwork is changed.</small
+          >Decisions stay in this browser. Export them for the next scan. No
+          artwork is changed.</small
         >
       </aside>
       <main>
@@ -91,6 +108,8 @@
         </div>
         <p id="path"></p>
         <p id="metrics"></p>
+        <div id="actions" aria-label="Decision"></div>
+        <small id="memory" role="status"></small>
         <p id="error" role="alert"></p>
         <div class="pair">
           <section>
