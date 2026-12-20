@@ -1,53 +1,41 @@
-# Roadmap
+# Public roadmap
 
-`@gsknnft/tda` aims to be the applied topological data analysis toolkit for
-JavaScript: no dependencies, no WebAssembly to load, worker-ready, and
-with traceable results where the engine can identify rows, pixels or voxels. Research-grade breadth (multiparameter and zigzag
-persistence, exotic complexes) is well served by
-[`@topolab/tda`](https://www.npmjs.com/package/@topolab/tda); this library
-goes after the workflows JavaScript developers actually run.
+`@gsknnft/tda` brings persistent homology and related analysis tools to
+JavaScript and TypeScript. It runs in Node.js and browsers with zero runtime
+dependencies. Where the input supports it, results link back to points,
+rows, pixels, or voxels.
 
-Items are ordered by how many users they help per unit of work. Nothing here
-is a promise of a date.
+## Available in 0.2.0
 
-## Next: reusable public workflows
+- Compare holes and connected regions in two images and inspect
+  where features were born or died. Export the results for further analysis.
+- Extract fixed-length diagram features and export JSON or CSV for
+  notebooks and machine learning pipelines.
+- Explore embedding neighborhoods with Mapper and locate source rows in
+  each node. Run independent analyses concurrently in a worker pool.
 
-1. **Image comparison in Studio.** Compare a source with a compressed, resized,
-   or segmented copy. Show which topological features survive, which change,
-   and where the changed features occur. Export scores and overlays. Existing
-   pixel tracing, local collection comparison, and alpha-report review are
-   building blocks, not prerequisites still to be built.
-2. **3-D volume explorer.** Slice a voxel stack, inspect cavities and tunnels,
-   and export labeled results. Use synthetic volumes with known features before
-   trying microscopy and CT examples. Keep volume budgets visible; do not present
-   this as a medical diagnostic.
-3. **Portable analysis results.** Add documented diagram JSON/CSV with explicit
-   essential-bar encoding, filtration units, and metadata. Provide example
-   imports/exports for GUDHI and Ripser, fixed-length feature vectors with
-   train-only bounds, and standalone SVG plots.
-4. **Locations on more inputs.** Add representative loop support in point
-   clouds and volume features where the algorithm can justify the result;
-   distinguish a birth/death coordinate from a full representative cycle.
-   Add graph and mesh lower-star filtrations for networks and 3-D surfaces.
+## Next
 
-## Larger
+| Who it helps | Expansion | First deliverable |
+| --- | --- | --- |
+| Analysts moving between JavaScript and Python | Diagram interoperability | A documented GUDHI and Ripser round trip that preserves dimensions, essential bars, and filtration metadata where available |
+| Teams training models on diagrams | Reusable vectorization | Fit common bounds on training diagrams and serialize settings so inference uses the same grid, weights, and feature order |
+| People exploring embeddings and survey data | Two-dimensional Mapper lenses | Overlapping rectangular covers, source-row selection, and fixtures with branches and loops |
+| People inspecting segmented volumes or voxel models | Volume exploration in Studio | Interactive slice controls, known cavity and tunnel examples, and export of the persistence diagram and event coordinates |
+| People working with networks and surfaces | Graph and mesh filtrations | Lower-star persistence on indexed vertices, edges, and triangles with source indices for filtration events |
 
-5. **Scalable comparisons.** Measure candidate count and peak memory for dense
-   Wasserstein diagrams before choosing a solver. Keep exact and error-bounded
-   approximate methods distinct. Prioritize compressed candidate storage and
-   spatial pruning for the current exact path.
-6. **2-D alpha complexes.** Validate robust Delaunay predicates and filtration
-   radii with GUDHI and degenerate/tied fixtures. Treat 3-D as separate work:
-   Delaunay triangulations can be quadratic there. Evaluate Čech after the
-   planar alpha result is independently validated.
-7. **Sparse Rips with guarantees.** Offer documented approximation bounds
-   for clouds beyond the dense limit. Keep exact edge collapse as the default
-   benchmark path; report preprocessing costs and retained geometry.
+## Larger algorithm work
 
-## Measured gaps
+- **Sparse Rips.** Support larger point clouds with an explicitly documented
+  approximation bound. Measure memory, error, and runtime against exact Rips.
+- **Representative loops.** Return a justified cycle or cocycle on supported
+  inputs and label it separately from the simplex or pixel where a bar begins.
+- **2-D alpha complexes.** Validate Delaunay predicates and filtration radii
+  against GUDHI, including duplicate and cocircular data. Evaluate Čech and
+  three-dimensional alpha complexes separately.
+- **Large diagram comparisons.** Profile candidate counts and peak memory on
+  overlapping diagrams. Compare exact spatial pruning with error-bounded
+  approximation so callers can choose appropriate error and resource budgets.
 
-`VALIDATION.md` keeps the latest comparison with other libraries. The open
-performance gaps are listed there next to the numbers, rather than here, so
-they stay current.
-
-Suggestions and use cases are welcome as GitHub issues.
+For performance priorities, see [Validation and performance](VALIDATION.md).
+Use cases and contributions are welcome through GitHub issues.

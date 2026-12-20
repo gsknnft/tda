@@ -1,7 +1,9 @@
 # Validation and performance
 
-This document covers the source changes after `3ba9499`. It records a local
-engineering review. It makes no certification or cross-platform guarantee.
+The [0.2.0 benchmark report](benchmarks/2026-12-20-windows.md) compares the
+published release with npm 0.1.1, Topolab, Ripser, and GUDHI. It includes
+per-workload timings, full-diagram checks, and the raw measurements. The
+earlier Windows and Linux runs below document changes that led to the release.
 
 ## Reproducing the checks
 
@@ -54,14 +56,17 @@ distance matrices.
 
 ## Comparing with other libraries
 
-`scripts/compare.mjs` runs the same inputs through this build, the latest
-published `@gsknnft/tda`, `@topolab/tda` and `@manohar_maharshi/topojs`, and
+`scripts/compare.mjs` runs the same inputs through the build you pass in
+and the versions of `@gsknnft/tda`, `@topolab/tda` and
+`@manohar_maharshi/topojs` installed alongside the script. It
 writes each input as a `.bin` file. `scripts/compare-native.py` runs GUDHI and
 Ripser on those files, and `scripts/verify-native.mjs` checks this build's
 diagrams against theirs. Copy the three scripts into an empty npm project
-with those packages installed (and a Python environment with `gudhi`,
-`ripser` and `numpy`), then run
-`node compare.mjs <path to this build's dist/index.js>`.
+and install the versions named in the report you want to reproduce. Run
+`node compare.mjs <absolute path to the target dist/index.js>` from the
+isolated project. With `gudhi`, `ripser` and `numpy` installed in a
+Python environment, run `python compare-native.py` in the same directory,
+then `node verify-native.mjs <absolute path to the target dist/index.js>`.
 
 ### Earlier Windows run
 
