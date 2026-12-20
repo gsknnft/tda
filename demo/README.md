@@ -1,5 +1,20 @@
 # Browser examples
 
+## Volume explorer
+
+Run `pnpm studio` from this checkout and open
+[Volume explorer](http://127.0.0.1:4188/volume). The hollow shell encloses one
+cavity and the solid torus has one tunnel at their starting cutoffs.
+Choose XY, XZ, or YZ, move through slices, and move the cutoff to see when
+features appear or disappear. Choose a birth or death in the table to jump
+to its voxel and filtration value. Counts describe the whole volume.
+
+Import local JSON with `width`, `height`, `depth`, and flat `data`, indexed
+as `(z * height + y) * width + x`. Each axis can contain up to 64 voxels.
+Files can be up to 8 MiB. The worker computes 6- or 26-connected cubical
+persistence. Export a portable diagram with grid dimensions, connectivity,
+and zero-based event coordinates. The data stays in the browser.
+
 ## Shape check
 
 Run `pnpm studio` from the repository root and open

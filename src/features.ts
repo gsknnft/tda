@@ -16,6 +16,19 @@ export interface FeatureOptions {
   levels?: number;
 }
 
+/** Options for fitting a shared grid to a training collection. */
+export type FeatureFitOptions = Omit<FeatureOptions, "range"> & Partial<Pick<FeatureOptions, "range">>;
+
+/** Portable, versioned settings for diagram feature extraction. */
+export interface DiagramFeatureSettings {
+  readonly format: "tda-diagram-features";
+  readonly version: 1;
+  readonly range: readonly [number, number];
+  readonly dims: readonly number[];
+  readonly bins: number;
+  readonly levels: number;
+}
+
 const STATS = ["count", "essential", "total_persistence", "max_lifetime", "mean_lifetime", "entropy"] as const;
 
 function settle(options: FeatureOptions) {
@@ -36,6 +49,10 @@ function settle(options: FeatureOptions) {
  */
 export function featureNames(options: FeatureOptions): string[] {
   const { dims, bins, levels } = settle(options);
+  return namesFor(dims, bins, levels);
+}
+
+function namesFor(dims: readonly number[], bins: number, levels: number): string[] {
   const names: string[] = [];
   for (const dim of dims) {
     const h = "h" + dim;
@@ -60,8 +77,8 @@ export function featureNames(options: FeatureOptions): string[] {
  * the statistics; the curves only see the range.
  */
 export function diagramFeatures(pairs: readonly PersistencePair[], options: FeatureOptions): { values: Float64Array; names: string[] } {
-  const { range, dims, levels, grid } = settle(options);
-  const names = featureNames(options);
+  const { range, dims, bins, levels, grid } = settle(options);
+  const names = namesFor(dims, bins, levels);
   const values = new Float64Array(names.length);
   let o = 0;
   for (const dim of dims) {
@@ -87,6 +104,51 @@ export function diagramFeatures(pairs: readonly PersistencePair[], options: Feat
     }
   }
   return { values, names };
+}
+
+/** Fit the grid to finite training endpoints in the selected dimensions. */
+export function fitDiagramFeatures(
+  diagrams: readonly (readonly PersistencePair[])[],
+  options: FeatureFitOptions = {},
+): DiagramFeatureSettings {
+  const dims = options.dims ?? [0, 1];
+  const bins = options.bins ?? 16;
+  const levels = options.levels ?? 2;
+  const selected = new Set(dims);
+  let low = Infinity, high = -Infinity;
+  for (const diagram of diagrams) {
+    for (const { dim, birth, death } of diagram) {
+      if (!selected.has(dim)) continue;
+      if (!Number.isFinite(birth) || Number.isNaN(death) || death < birth) throw new Error(`invalid bar [${birth}, ${death})`);
+      low = Math.min(low, birth);
+      high = Math.max(high, birth, Number.isFinite(death) ? death : birth);
+    }
+  }
+  const range = options.range ?? [low, high];
+  if (options.range === undefined && !(high > low))
+    throw new Error("Training diagrams must span at least two finite scales, or supply an explicit range");
+  const settings = { format: "tda-diagram-features", version: 1, range, dims, bins, levels } as const;
+  validateSettings(settings);
+  return { ...settings, dims: [...dims], range: [range[0], range[1]] };
+}
+
+function validateSettings(value: unknown): asserts value is DiagramFeatureSettings {
+  const settings = value as Partial<DiagramFeatureSettings> | null;
+  if (!settings || settings.format !== "tda-diagram-features" || settings.version !== 1)
+    throw new Error("Unsupported diagram feature settings format or version");
+  const { range, dims, bins, levels } = settings;
+  if (!Array.isArray(range) || range.length !== 2 || !Number.isFinite(range[0]) || !Number.isFinite(range[1]) || !(range[1] > range[0]))
+    throw new Error("Settings range must be [low, high] with finite low < high");
+  if (!Array.isArray(dims) || !dims.length || Array.from(dims).some(d => !Number.isSafeInteger(d) || d < 0)
+    || new Set(dims).size !== dims.length) throw new Error("Settings dims must contain distinct non-negative integers");
+  if (bins === undefined || !Number.isSafeInteger(bins) || bins < 2) throw new Error("Settings bins must be an integer >= 2");
+  if (levels === undefined || !Number.isSafeInteger(levels) || levels < 0) throw new Error("Settings levels must be a non-negative integer");
+}
+
+/** Use fitted settings or settings from JSON.parse without adapting to new data. */
+export function transformDiagramFeatures(pairs: readonly PersistencePair[], settings: unknown): ReturnType<typeof diagramFeatures> {
+  validateSettings(settings);
+  return diagramFeatures(pairs, settings);
 }
 
 /** Rows of diagramFeatures as CSV with a header, optionally with a leading label column. */

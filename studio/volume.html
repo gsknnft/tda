@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#101519" />
+  <title>Volume explorer · TDA Studio</title>
+  <link rel="icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/volume.css" />
+  <!-- imports -->
+  <body>
+    <header>
+      <img src="/icon.svg" width="36" alt="" /><strong>TDA Studio</strong>
+      <a href="/compare">Compare</a><a href="/lab">Shape check</a>
+      <span id="status" role="status">Loading volume…</span>
+    </header>
+    <main class="volume">
+      <h1>Volume explorer</h1>
+      <p>Move through a voxel grid and change the cutoff. The worker tracks components, tunnels, and enclosed cavities across the full volume.</p>
+      <nav class="volume-controls" aria-label="Volume source">
+        <button data-example="cavity">Hollow shell</button>
+        <button data-example="tunnel">Solid torus</button>
+        <button id="open">Open volume JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden />
+        <button id="save" disabled>Export diagram</button>
+      </nav>
+      <p id="error" role="alert"></p>
+      <div class="volume-grid">
+        <section class="volume-panel">
+          <h2 id="source">Voxel slice</h2>
+          <div class="volume-controls">
+            <label>Plane <select id="axis">
+              <option value="2">XY</option><option value="1">XZ</option><option value="0">YZ</option>
+            </select></label>
+            <label>Connectivity <select id="connectivity">
+              <option value="6">6 · faces</option><option value="26">26 · faces, edges, corners</option>
+            </select></label>
+          </div>
+          <label class="volume-range">Slice <output id="slice-value"></output>
+            <input id="slice" type="range" min="0" max="0" value="0" />
+          </label>
+          <figure class="volume-slice"><canvas id="image" aria-label="Thresholded voxel slice"></canvas></figure>
+          <small id="plane-note"></small>
+          <label class="volume-range">Cutoff <output id="cutoff-value"></output>
+            <input id="cutoff" type="range" min="0" max="1000" value="0" />
+          </label>
+          <small>Light voxels are at or below the cutoff. Gold marks the selected event.</small>
+        </section>
+        <section class="volume-panel">
+          <h2>Features in the volume</h2>
+          <p id="counts" aria-live="polite"></p>
+          <div class="volume-controls">
+            <label>Dimension <select id="dimension">
+              <option value="2">H2 · cavities</option><option value="1">H1 · tunnels</option><option value="0">H0 · components</option>
+            </select></label>
+          </div>
+          <small id="event-note">Choose a birth or death to jump to its voxel and cutoff. Each marker shows a filtration event.</small>
+          <table>
+            <thead><tr><th>Birth</th><th>Death</th><th>Lifetime</th></tr></thead>
+            <tbody id="bars"></tbody>
+          </table>
+          <small id="bar-note"></small>
+        </section>
+      </div>
+      <small>Files stay in this browser. JSON fields are <code>width</code>, <code>height</code>, <code>depth</code>, and a flat <code>data</code> array in x-fastest order. Up to 64 voxels per axis and 8 MiB per file.</small>
+    </main>
+    <script type="module" src="/volume-app.js"></script>
+  </body>
+</html>

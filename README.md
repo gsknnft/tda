@@ -143,6 +143,26 @@ The radius is the greatest distance from a point to its nearest landmark.
 For metric data, twice the radius bounds the bottleneck error of the full
 Vietoris–Rips diagrams.
 
+### Planar alpha complexes
+
+`alphaPersistence2d` follows the union of growing disks around 2-D points
+using a Delaunay triangulation. The returned H0 and H1 endpoints are
+**squared radii**.
+
+```js
+import { alphaPersistence2d, bars } from "@gsknnft/tda";
+
+const points = [[0, 0], [1, 0], [1, 1], [0, 1]];
+console.log(bars(alphaPersistence2d(points).pairs, 1));
+// [{ birth: 0.25, death: 0.5 }]
+```
+
+The implementation uses exact predicates on the supplied binary64 values
+and rounds the filtration endpoints to binary64. Duplicate points are
+merged and zero-length bars are omitted. The same function is available
+through `wrapWorker`. It accepts up to 1,024 points and takes quadratic
+time. Rescale coordinates if squared radii overflow or round to zero.
+
 ## Images and heightmaps
 
 Pixels enter in order of increasing value. A dark ring around a bright
@@ -187,6 +207,8 @@ console.log(bars(pairs, 2)); // [{ birth: 0, death: 1 }]
 
 Voxel `(x, y, z)` is at `(z * height + y) * width + x`. Choose `6` for
 face connectivity or `26` to include shared edges and corners.
+Explore the samples or your own voxel grid in the
+[Studio volume explorer](https://github.com/gsknnft/tda/blob/main/demo/README.md#volume-explorer).
 
 ## Compare diagrams
 
@@ -329,6 +351,26 @@ the largest scale you care about for point clouds): it fixes what each
 column means. Statistics use every finite bar; the curves see only the
 range, with essential bars running to its top. `featureNames(options)`
 gives the columns without computing anything.
+
+Fit settings on training diagrams, then use the same grid and column order
+on validation or production data. The settings object is JSON-serializable.
+
+```js
+import { fitDiagramFeatures, transformDiagramFeatures } from "@gsknnft/tda";
+
+const training = [[{ dim: 1, birth: 0.25, death: 0.5 }]];
+const settings = fitDiagramFeatures(training, { dims: [1], bins: 8 });
+const restored = JSON.parse(JSON.stringify(settings));
+const observation = [{ dim: 1, birth: 0.35, death: 0.8 }];
+const { values, names } = transformDiagramFeatures(observation, restored);
+console.log(values.length, names[0]); // 30 h1.count
+```
+
+The fitter uses finite endpoints from the selected dimensions, including
+the births of essential bars. Supply `range: [low, high]` if the training
+diagrams span only one scale or if the domain has known bounds. During
+transformation, bars outside the range still contribute to summary
+statistics. Betti curves and landscapes are sampled on the fitted grid.
 
 ## Clustering and embeddings
 
@@ -473,8 +515,7 @@ For a memory-sensitive cloud, opt in to `compactCofaceKeys: true` to
 reduce coface heap storage where ranks fit in 32 bits. This can slow the
 reduction and does not bound the rest of its memory.
 
-- Homology is computed over Z/2 through H2. Alpha and Čech complexes are
-  outside the current API.
+- Homology is computed over Z/2 through H2. The alpha API is planar.
 - H0 alone computes a minimum spanning forest in quadratic time with linear
   working memory for raw points. Higher-dimensional Rips requires quadratic distance storage. Dense
   filtrations can use substantially more memory for reduction. H2 accepts

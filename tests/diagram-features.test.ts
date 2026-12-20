@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cubicalPersistence, diagramFeatures, featureNames, featuresToCSV, ripsPersistence, type PersistencePair } from "../src/index.js";
+import { cubicalPersistence, diagramFeatures, featureNames, featuresToCSV, fitDiagramFeatures, ripsPersistence, transformDiagramFeatures, type PersistencePair } from "../src/index.js";
 import { dumbbell, ring } from "./fixtures/images.js";
 import { rng } from "./helpers.js";
 
@@ -108,4 +108,24 @@ describe("diagramFeatures", () => {
     expect(() => featuresToCSV([row], names, [])).toThrow(/label/);
     expect(() => featuresToCSV([row.subarray(1)], names)).toThrow(/values/);
   });
+});
+it("fitted settings survive JSON and keep training scales and columns on held-out data", () => {
+  const settings = fitDiagramFeatures([
+    [{ dim: 0, birth: -1, death: Infinity }, { dim: 1, birth: 2, death: 5 }],
+    [{ dim: 9, birth: -100, death: 100 }],
+  ], { dims: [1, 0], bins: 4, levels: 1 });
+  expect(settings.range).toEqual([-1, 5]);
+  const heldOut = [{ dim: 1, birth: 4, death: 200 }];
+  const json = JSON.parse(JSON.stringify(settings));
+  expect(transformDiagramFeatures(heldOut, json)).toEqual(diagramFeatures(heldOut, settings));
+  expect(transformDiagramFeatures([], json).names).toEqual(transformDiagramFeatures(heldOut, json).names);
+  expect(transformDiagramFeatures(heldOut, json).names[0]).toBe("h1.count");
+});
+
+it("degenerate training ranges need explicit bounds and settings versions are checked", () => {
+  expect(() => fitDiagramFeatures([[{ dim: 0, birth: 0, death: Infinity }]])).toThrow("explicit range");
+  const settings = fitDiagramFeatures([], { range: [0, 255] });
+  expect(settings.range).toEqual([0, 255]);
+  expect(() => fitDiagramFeatures([], { range: [0, 1], dims: [0, 0] })).toThrow("distinct");
+  expect(() => transformDiagramFeatures([], { ...settings, version: 2 })).toThrow("version");
 });

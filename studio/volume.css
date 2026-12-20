@@ -1,0 +1,17 @@
+.volume { max-width: 1200px; margin: auto; }
+header { flex-wrap: wrap; }
+header a { color: var(--a); font-size: 14px; }
+.volume-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+.volume-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 18px; }
+.volume-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.volume-panel h2 { overflow-wrap: anywhere; }
+.volume-panel select { border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-left: 3px; }
+.volume-range { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin-top: 14px; }
+.volume-range input { grid-column: 1 / -1; width: 100%; accent-color: var(--a); }
+.volume-slice { display: grid; place-items: center; background: #101519; border-radius: 7px; margin: 12px 0 0; min-height: 180px; overflow: hidden; }
+.volume-slice canvas { display: block; max-width: 100%; max-height: 400px; object-fit: contain; image-rendering: pixelated; }
+.volume table { width: 100%; text-align: left; border-collapse: collapse; margin-top: 10px; }
+.volume td, .volume th { border-bottom: 1px solid var(--line); padding: 6px 4px; font-variant-numeric: tabular-nums; }
+.volume td button { padding: 5px 8px; }
+.volume td button[aria-pressed="true"] { color: #ffd166; border-color: #ffd166; }
+.volume #error { color: var(--b); }

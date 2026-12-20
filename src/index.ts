@@ -3,6 +3,7 @@ export {
   type Metric, type PackedDistanceMatrix,
 } from "./distance.js";
 export { ripsPersistence, type PersistencePair, type RipsOptions, type RipsResult } from "./rips.js";
+export { alphaPersistence2d } from "./alpha.js";
 export {
   bars, bettiAt, bettiCurve, landscape, lifetime, linspace, mostPersistent, persistentEntropy, significant,
   totalPersistence, type Bar,
@@ -12,7 +13,10 @@ export {
   compareImages, comparisonToCSV, diagramFromJSON, diagramToCSV, diagramToJSON,
   type FeatureChange, type FeaturePlace, type ImageComparison, type ImageComparisonOptions, type PortableDiagram,
 } from "./compare.js";
-export { diagramFeatures, featureNames, featuresToCSV, type FeatureOptions } from "./features.js";
+export {
+  diagramFeatures, featureNames, featuresToCSV, fitDiagramFeatures, transformDiagramFeatures,
+  type FeatureOptions, type FeatureFitOptions, type DiagramFeatureSettings,
+} from "./features.js";
 export { persistenceImage, type PersistenceImageOptions, type PersistenceWeight } from "./persistence-image.js";
 export {
   delayEmbedding, detectRegimeChanges, periodicity, topologicalChanges, topologicalDrift,

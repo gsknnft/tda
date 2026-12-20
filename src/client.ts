@@ -1,4 +1,5 @@
 import type { NaturalClusters } from "./clusters.js";
+import type { alphaPersistence2d } from "./alpha.js";
 import type { MapperGraph, MapperOptions } from "./mapper.js";
 import type { ImageComparison, ImageComparisonOptions } from "./compare.js";
 import { DistanceMatrix } from "./distance.js";
@@ -33,6 +34,7 @@ export interface TdaWorker {
   compareImages(original: Grid | Points, copy: Grid | Points, options?: ImageComparisonOptions): Promise<ImageComparison>;
   mapperGraph(input: Points | DistanceMatrix, lens: ArrayLike<number>, options: MapperOptions): Promise<MapperGraph>;
   ripsPersistence(input: Points | DistanceMatrix, options?: RipsOptions): Promise<RipsResult>;
+  alphaPersistence2d(input: Parameters<typeof alphaPersistence2d>[0]): Promise<ReturnType<typeof alphaPersistence2d>>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
   cubicalPersistence3d(input: Volume, options?: Cubical3dOptions): Promise<Cubical3dResult>;
   naturalClusters(input: Points | DistanceMatrix, factor?: number): Promise<NaturalClusters>;
@@ -114,6 +116,7 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
 
   return {
     ripsPersistence: (input, options) => callWithInput("ripsPersistence", input, [options]) as Promise<RipsResult>,
+    alphaPersistence2d: input => call("alphaPersistence2d", [input]) as Promise<ReturnType<typeof alphaPersistence2d>>,
     async cubicalPersistence(input, options) {
       const { bars, width, height } = (await call("cubicalPersistence", [input, options])) as {
         bars: CubicalBars;
@@ -174,7 +177,7 @@ export interface TdaPool extends TdaWorker {
 
 type Computation = Exclude<keyof TdaWorker, "terminate">;
 const computations: readonly Computation[] = [
-  "compareImages", "mapperGraph", "ripsPersistence", "cubicalPersistence", "cubicalPersistence3d", "naturalClusters",
+  "compareImages", "mapperGraph", "ripsPersistence", "alphaPersistence2d", "cubicalPersistence", "cubicalPersistence3d", "naturalClusters",
   "embeddingClusters", "periodicity", "detectRegimeChanges", "wasserstein", "bottleneck", "persistenceImage",
 ];
 

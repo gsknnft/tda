@@ -18,6 +18,22 @@ examples, and exercises the installed worker in Node.
 The browser example requires a browser with an import map. A Node worker
 round trip does not cover browser URL resolution, rendering, or file pickers.
 
+## Planar alpha and volume explorer
+
+The alpha suite checks 24 complete diagrams against stored GUDHI 3.13.0
+results from the exact planar Delaunay alpha filtration over Z/2. Cases
+include cocircular, collinear, nearly collinear, duplicated, and tied
+coordinates. An expanded local comparison matched 200 diagrams with
+8,314 bars, using relative endpoint tolerance `2e-14`. One seeded run
+with 1,024 uniform points took 1.2 seconds on the Windows benchmark
+machine using Node 24.22.1.
+
+The Studio volume tests verify all three slice orientations on a
+non-cubic grid and check the hollow shell and solid torus at their
+starting cutoff with both connectivity options. The installed-package
+probe checks that the 3-D worker preserves the closing voxel of a cavity
+and returns the expected H1 interval for the planar alpha square.
+
 ## Local measurements
 
 Run `node scripts/bench-h0.mjs` and `node scripts/bench-fingerprints.mjs`

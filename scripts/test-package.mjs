@@ -132,6 +132,13 @@ try {
       const result = await client.cubicalPersistence({ width: 3, height: 3, data: Uint8Array.of(0,0,0,0,255,0,0,0,0) });
       assert.ok(result.bars.birth instanceof Float64Array);
       assert.ok(result.pairs.some(p => p.dim === 1 && p.birth === 0 && p.death === 255));
+      const volume = await client.cubicalPersistence3d({
+        width: 3, height: 3, depth: 3,
+        data: Uint8Array.from({ length: 27 }, (_, i) => i === 13 ? 255 : 0)
+      });
+      assert.ok(volume.pairs.some(p => p.dim === 2 && p.birth === 0 && p.death === 255 && p.deathAt === 13));
+      const alpha = await client.alphaPersistence2d([[0, 0], [1, 0], [1, 1], [0, 1]]);
+      assert.deepEqual(alpha.pairs.filter(p => p.dim === 1), [{ dim: 1, birth: 0.25, death: 0.5 }]);
       await assert.rejects(client.cubicalPersistence([[NaN]]), /finite/);
       assert.equal((await client.persistenceImage(result.pairs, {
         birthRange: [0, 255], persistenceRange: [0, 255], sigma: 10

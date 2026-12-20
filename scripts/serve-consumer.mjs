@@ -41,11 +41,13 @@ export async function serveConsumer({ scratch, installed, root, version }) {
   const review = render("studio/review.html");
   const collection = render("studio/collection.html");
   const lab = render("studio/lab.html");
+  const volume = render("studio/volume.html");
   const page = studio ? compare : barcode;
   const html = "text/html; charset=utf-8";
   const assets = new Map([
     ["/collection", { body: collection, mime: html }],
     ["/lab", { body: lab, mime: html }],
+    ["/volume", { body: volume, mime: html }],
     ["/review", { body: review, mime: html }],
     ["/barcode", { body: barcode, mime: html }],
     ["/compare", { body: compare, mime: html }],
@@ -57,6 +59,7 @@ export async function serveConsumer({ scratch, installed, root, version }) {
       .update(review)
       .update(collection)
       .update(lab)
+      .update(volume)
       .update(compare);
     for (const [name, mime] of Object.entries({
       "app.js": "text/javascript",
@@ -65,6 +68,9 @@ export async function serveConsumer({ scratch, installed, root, version }) {
       "lab.js": "text/javascript",
       "lab-app.js": "text/javascript",
       "lab-samples.js": "text/javascript",
+      "volume-app.js": "text/javascript",
+      "volume.js": "text/javascript",
+      "volume.css": "text/css",
       "review.js": "text/javascript",
       "features.js": "text/javascript",
       "decisions.js": "text/javascript",

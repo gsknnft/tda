@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- TDA Studio includes a volume explorer with XY, XZ, and YZ slices, a cutoff
+  slider, cavity and tunnel examples, local JSON import, and diagram export
+  with birth and death voxels.
+- `alphaPersistence2d` computes planar H0 and H1 in squared-radius units,
+  with exact predicates and worker support. Reference tests use GUDHI.
+- `fitDiagramFeatures` and `transformDiagramFeatures` share a fixed grid and
+  column order through versioned JSON settings.
+
 ## 0.2.0 (2026-12-19)
 
 - `diagramFeatures(pairs, { range, dims?, bins?, levels? })`: one named, fixed-length row per diagram for models and tables. Per dimension: count, essential count, total/max/mean lifetime, normalized entropy, the Betti curve and landscapes on a grid over a shared range. `featureNames(options)` lists the columns; `featuresToCSV(rows, names, labels?)` writes them. A test separates noisy circles from uniform blobs with a nearest-centroid rule on these vectors.
