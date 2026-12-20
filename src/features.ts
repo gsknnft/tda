@@ -1,4 +1,4 @@
-import { bettiAt, landscape, linspace, persistentEntropy, type Bar } from "./diagram.js";
+import { bettiAt, landscape, linspace, persistentEntropy, validatePair, type Bar } from "./diagram.js";
 import type { PersistencePair } from "./rips.js";
 
 export interface FeatureOptions {
@@ -78,6 +78,7 @@ function namesFor(dims: readonly number[], bins: number, levels: number): string
  */
 export function diagramFeatures(pairs: readonly PersistencePair[], options: FeatureOptions): { values: Float64Array; names: string[] } {
   const { range, dims, bins, levels, grid } = settle(options);
+  for (const pair of pairs) validatePair(pair);
   const names = namesFor(dims, bins, levels);
   const values = new Float64Array(names.length);
   let o = 0;
@@ -85,7 +86,6 @@ export function diagramFeatures(pairs: readonly PersistencePair[], options: Feat
     const all: Bar[] = [];
     for (const p of pairs) {
       if (p.dim !== dim) continue;
-      if (!Number.isFinite(p.birth) || Number.isNaN(p.death) || p.death < p.birth) throw new Error(`invalid bar [${p.birth}, ${p.death})`);
       all.push({ birth: p.birth, death: p.death });
     }
     const finite = all.filter(b => Number.isFinite(b.death));
@@ -117,9 +117,10 @@ export function fitDiagramFeatures(
   const selected = new Set(dims);
   let low = Infinity, high = -Infinity;
   for (const diagram of diagrams) {
-    for (const { dim, birth, death } of diagram) {
+    for (const pair of diagram) {
+      validatePair(pair);
+      const { dim, birth, death } = pair;
       if (!selected.has(dim)) continue;
-      if (!Number.isFinite(birth) || Number.isNaN(death) || death < birth) throw new Error(`invalid bar [${birth}, ${death})`);
       low = Math.min(low, birth);
       high = Math.max(high, birth, Number.isFinite(death) ? death : birth);
     }

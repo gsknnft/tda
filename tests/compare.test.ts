@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
   bars, compareImages, comparisonToCSV, cubicalPersistence, diagramFromJSON, diagramToCSV, diagramToJSON, ripsPersistence,
-  wasserstein, wassersteinMatching, type Bar,
+  wasserstein, wassersteinMatching, diagramFeatures, fitDiagramFeatures, type PersistencePair, type Bar,
 } from "../src/index.js";
 import { blockAverage, dumbbell, ring, withNoise } from "./fixtures/images.js";
 import { rng } from "./helpers.js";
 
 describe("compareImages: the two fixtures", () => {
+  it("uses minPersistence as the noise floor and rejects conflicting thresholds", () => {
+    const original = dumbbell(), copy = blockAverage(original, 4);
+    const filtered = compareImages(original, copy, { minPersistence: 1e6 });
+    expect(filtered.topologyChanged).toBe(false);
+    expect(filtered).toEqual(compareImages(original, copy, { noiseFloor: 1e6 }));
+    expect(compareImages(original, copy, { minPersistence: 0 }).noiseFloor).toBe(0);
+    expect(() => compareImages(original, copy, { minPersistence: 1, noiseFloor: 2 })).toThrow(/minPersistence/);
+  });
+
+  it("rejects malformed endpoints before export, fitting or vectorization", () => {
+    for (const death of [NaN, undefined, null, -Infinity, "Infinity", "2"]) {
+      const pairs = [{ dim: 0, birth: -1, death }] as PersistencePair[];
+      expect(() => diagramToJSON(pairs)).toThrow(/invalid bar/);
+      expect(() => diagramToCSV(pairs)).toThrow(/invalid bar/);
+      expect(() => diagramFeatures(pairs, { range: [0, 1] })).toThrow(/invalid bar/);
+      expect(() => fitDiagramFeatures([pairs], { range: [0, 1] })).toThrow(/invalid bar/);
+    }
+  });
   it("finds the thin connection that lossy averaging breaks, at the bridge", () => {
     const original = dumbbell(), copy = blockAverage(original, 4);
     const result = compareImages(original, copy);

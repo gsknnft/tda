@@ -1,3 +1,4 @@
+import { validatePair } from "./diagram.js";
 import { cubicalPersistence, type CubicalOptions, type CubicalPair, type Grid } from "./cubical.js";
 import { wassersteinMatching } from "./matching.js";
 import type { PersistencePair } from "./rips.js";
@@ -30,7 +31,9 @@ export interface FeatureChange {
   shift: number;
 }
 
-export interface ImageComparisonOptions extends CubicalOptions {
+export interface ImageComparisonOptions extends Pick<CubicalOptions, "connectivity"> {
+  /** Alias for noiseFloor. If both are supplied they must agree. */
+  minPersistence?: number;
   /**
    * Features living this long or less are ignored as noise, in the images' value units.
    * Default: 5% of the combined value range of both images.
@@ -109,8 +112,10 @@ export function compareImages(
   const A = toGrid(original), B = toGrid(copy);
   const [loA, hiA] = range(A), [loB, hiB] = range(B);
   const span = Math.max(hiA, hiB) - Math.min(loA, loB);
-  const noiseFloor = options.noiseFloor ?? (Number.isFinite(span) ? 0.05 * span : 0);
-  if (!(noiseFloor >= 0)) throw new Error("noiseFloor must be a non-negative number");
+  if (options.noiseFloor !== undefined && options.minPersistence !== undefined && options.noiseFloor !== options.minPersistence)
+    throw new Error("noiseFloor and minPersistence must agree");
+  const noiseFloor = options.noiseFloor ?? options.minPersistence ?? (Number.isFinite(span) ? 0.05 * span : 0);
+  if (typeof noiseFloor !== "number" || !(noiseFloor >= 0)) throw new Error("noiseFloor or minPersistence must be a non-negative number");
   const tolerance = options.tolerance ?? noiseFloor;
   if (!(tolerance >= 0)) throw new Error("tolerance must be a non-negative number");
   const p = options.p ?? 2;
@@ -165,7 +170,8 @@ export function diagramToJSON(pairs: readonly PersistencePair[]): PortableDiagra
     format: "tda-diagram",
     version: 1,
     pairs: pairs.map(p => {
-      const death = Number.isFinite(p.death) ? p.death : null;
+      validatePair(p);
+      const death = p.death === Infinity ? null : p.death;
       const c = p as Partial<CubicalPair>;
       return c.birthAt !== undefined && c.deathAt !== undefined
         ? [p.dim, p.birth, death, c.birthAt, c.deathAt] as const
@@ -197,6 +203,7 @@ export function diagramToCSV(pairs: readonly PersistencePair[]): string {
   const located = pairs.length > 0 && pairs.every(p => (p as Partial<CubicalPair>).birthAt !== undefined);
   const lines = [located ? "dim,birth,death,birth_at,death_at" : "dim,birth,death"];
   for (const p of pairs) {
+    validatePair(p);
     const c = p as CubicalPair;
     lines.push(located ? `${p.dim},${num(p.birth)},${num(p.death)},${c.birthAt},${c.deathAt}` : `${p.dim},${num(p.birth)},${num(p.death)}`);
   }

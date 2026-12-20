@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `compareImages` honors `minPersistence` as an alias for `noiseFloor` and
+  rejects conflicting thresholds. Its options no longer advertise
+  `keepZeroPersistence`.
+- Diagram JSON and CSV exports, feature extraction, and fitting reject
+  malformed bars. Only positive infinity represents an essential death.
+
 - TDA Studio includes a volume explorer with XY, XZ, and YZ slices, a cutoff
   slider, cavity and tunnel examples, local JSON import, and diagram export
   with birth and death voxels.

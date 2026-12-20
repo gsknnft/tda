@@ -1,5 +1,11 @@
 import type { PersistencePair } from "./rips.js";
 
+export function validatePair({ dim, birth, death }: PersistencePair): void {
+  if (!Number.isSafeInteger(dim) || dim < 0 || !Number.isFinite(birth) ||
+      !(Number.isFinite(death) || death === Infinity) || death < birth)
+    throw new Error(`invalid bar in dimension ${dim}: [${birth}, ${death})`);
+}
+
 /** A bar without its dimension, as the distance and summary functions take them. */
 export interface Bar {
   birth: number;

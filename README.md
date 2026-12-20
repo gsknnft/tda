@@ -9,6 +9,16 @@ Find clusters in point clouds, holes in images, cavities in volumes, and
 recurring patterns in time series. `@gsknnft/tda` computes persistent homology
 in JavaScript and TypeScript, with zero runtime dependencies.
 
+## Try Shape Check
+
+Can compression break a one-pixel connection? Two dark disks start as one
+connected shape. After block averaging, Shape Check finds a second component
+and locates the faded bridge on row 16.
+
+Run the [thin-bridge example](#compare-two-images) with the npm package.
+In the [interactive Shape Check demo](https://github.com/gsknnft/tda/blob/main/demo/README.md#shape-check),
+compare the bridge and the noisy ring side by side with their edited copies.
+
 ## When to use it
 
 - **You need to know where a feature is.** Image bars carry the pixel where
@@ -274,10 +284,15 @@ The bridge washed out, so one disk now stands apart until the faded bridge
 enters: a gained component whose merge point lies on the bridge (row 16).
 Where pixels change but shapes survive (noise, a slight brightness shift),
 every feature is `kept` and `topologyChanged` is false. Raise `noiseFloor`
-to ignore smaller features; `tolerance` sets how far a kept feature may move
+to ignore smaller features. `minPersistence` is an alias for `noiseFloor`.
+If you supply both, their values must agree. `tolerance` sets how far a kept feature may move
 before it counts as a change. `compareImages` also runs on a worker.
 
 ### Export for Python and spreadsheets
+
+Use positive `Infinity` for an essential bar in JavaScript. The JSON encoder
+writes it as `null`, and the decoder restores it. Missing endpoints, `NaN`,
+and reversed intervals raise an error during export and feature extraction.
 
 `diagramToJSON` and `diagramToCSV` write any diagram (Rips or cubical, with
 pixel indices when present); `comparisonToCSV` writes one row per compared
