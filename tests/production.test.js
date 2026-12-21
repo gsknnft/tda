@@ -1,7 +1,20 @@
 import { expect, test, vi } from "vitest";
 import * as tda from "../src/index.ts";
 import { handleRequest } from "../src/worker-core.ts";
-import { fingerprint, neighbors } from "../studio/collection.js";
+import { compareTo, fingerprint, neighbors } from "../studio/collection.js";
+
+test("collection ranking skips self and empty images and separates channel scores", () => {
+  const region = new Float64Array(288);
+  region[0] = 1;
+  const hole = new Float64Array(288);
+  hole[144] = 1;
+  const rows = [region, hole, null, region.slice(), region.slice()].map(vector => ({ vector }));
+  const ranked = compareTo(rows, 0);
+  expect(ranked.map(r => r.index)).toEqual([3, 4, 1]);
+  expect(ranked[0]).toMatchObject({ ...neighbors(rows)[0], regions: 1, holes: null });
+  expect(ranked[2]).toMatchObject({ score: 0, regions: 0, holes: 0 });
+  expect(compareTo(rows, 2)).toEqual([]);
+});
 
 test("rescaling a signal or diagram preserves normalized answers", () => {
   const sine = Array.from({ length: 120 }, (_, i) =>

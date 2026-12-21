@@ -23,6 +23,7 @@
       margin: 16px 0;
     }
     select {
+      max-width: 100%;
       padding: 9px;
       background: var(--panel);
       border-radius: 7px;
@@ -87,11 +88,14 @@
       </nav>
       <progress id="meter" value="0" max="1"></progress>
       <p id="state" role="status">
-        Up to 512 local images, 16 MiB each. Nothing is uploaded.
+        Up to 1,024 local images, 16 MiB each. Nothing is uploaded.
       </p>
       <p id="error" role="alert"></p>
       <section style="margin-top: 16px">
         <nav>
+          <select id="reference" aria-label="Compare against" disabled>
+            <option value="">Each image’s nearest match</option>
+          </select>
           <select id="order" aria-label="Sort matches">
             <option value="near">Closest matches</option>
             <option value="far">Most unusual first</option>
@@ -103,6 +107,7 @@
           color are not encoded. A high score cannot prove that two images are
           duplicates. A low best match is a reason to inspect an image.
         </p>
+        <p id="summary" role="status"></p>
         <div id="rows"></div>
       </section>
     </main>

@@ -1,5 +1,25 @@
 import { overlap } from "./model.js";
 
+export const collectionLimit = 1024;
+
+export function compareTo(rows, index) {
+  const source = rows[index]?.vector;
+  if (!source) return [];
+  const matches = [];
+  for (const [i, row] of rows.entries()) {
+    if (i === index || !row.vector) continue;
+    const score = overlap(source, row.vector);
+    if (score === null) continue;
+    matches.push({
+      index: i,
+      score,
+      regions: overlap(source.subarray(0, 144), row.vector.subarray(0, 144)),
+      holes: overlap(source.subarray(144), row.vector.subarray(144)),
+    });
+  }
+  return matches.sort((a, b) => b.score - a.score || a.index - b.index);
+}
+
 // Reuse one worker and retain only two 12x12 channels per item.
 export async function fingerprint(client, grid, alpha) {
   const { bars } = await client.cubicalPersistence(grid, {

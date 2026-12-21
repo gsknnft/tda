@@ -1,5 +1,5 @@
 import { wrapWorker } from "@gsknnft/tda";
-import { fingerprint, neighbors } from "./collection.js";
+import { collectionLimit, compareTo, fingerprint, neighbors } from "./collection.js";
 
 const el = (id) => document.getElementById(id);
 let active,
@@ -54,16 +54,32 @@ async function read(file, client) {
     bitmap.close();
   }
 }
+function referenceIndex() {
+  return el("reference").value === "" ? -1 : Number(el("reference").value);
+}
+function percent(score) {
+  return score === null ? "no features" : (100 * score).toFixed(1) + "%";
+}
 function render() {
+  const reference = referenceIndex();
+  const focused = reference >= 0;
+  const matches = focused ? compareTo(rows, reference) : [];
+  const scores = new Map(matches.map(match => [match.index, match]));
+  el("summary").textContent = focused
+    ? matches.length + " comparable images. Region and hole scores use separate channels."
+    : "Choose an image above to compare it with every other scored image.";
+  el("order").options[1].textContent = focused ? "Least similar first" : "Most unusual first";
   const indices = rows.map((_, i) => i);
   const direction = el("order").value === "far" ? 1 : -1;
-  indices.sort(
+  if (!focused) indices.sort(
     (a, b) =>
       Number(best[a].score === null) - Number(best[b].score === null) ||
       direction * (best[a].score - best[b].score),
   );
   el("rows").replaceChildren();
-  for (const i of indices) {
+  const ranked = focused ? matches.map(match => match.index) : indices;
+  if (focused && direction === 1) ranked.reverse();
+  for (const i of ranked) {
     const div = document.createElement("div");
     div.className = "match";
     const item = (r) => {
@@ -78,14 +94,19 @@ function render() {
       name.textContent = r.name;
       div.append(name);
     };
-    item(rows[i]);
+    item(rows[focused ? reference : i]);
     const score = document.createElement("strong");
     div.append(score);
-    const match = best[i];
+    const match = focused ? scores.get(i) : best[i];
     if (match.index < 0)
       score.textContent = rows[i].reason || "No comparable partner";
     else {
-      score.textContent = (100 * match.score).toFixed(1) + "%";
+      score.textContent = percent(match.score);
+      if (focused) {
+        const detail = document.createElement("small");
+        detail.textContent = "Regions " + percent(match.regions) + " · Holes " + percent(match.holes);
+        score.append(detail);
+      }
       item(rows[match.index]);
     }
     el("rows").append(div);
@@ -100,14 +121,18 @@ async function scan(files) {
         b.webkitRelativePath || b.name,
       ),
     );
-  if (!list.length || list.length > 512)
-    throw Error("Select 1–512 PNG, JPEG or WebP files.");
+  if (!list.length || list.length > collectionLimit)
+    throw Error("Select 1–" + collectionLimit + " PNG, JPEG or WebP files.");
   const client = wrapWorker(
     new Worker(import.meta.resolve("@gsknnft/tda/worker"), { type: "module" }),
   );
   active = client;
   rows = [];
   best = [];
+  el("reference").options.length = 1;
+  el("reference").value = "";
+  el("reference").disabled = true;
+  el("summary").textContent = "";
   mode = el("mode").value;
   el("error").textContent = "";
   el("rows").replaceChildren();
@@ -135,6 +160,10 @@ async function scan(files) {
       el("meter").value = rows.length;
     }
     best = neighbors(rows);
+    rows.forEach((row, index) => {
+      if (row.vector) el("reference").add(new Option(row.name, String(index)));
+    });
+    el("reference").disabled = el("reference").options.length < 3;
     render();
     el("state").textContent =
       (active ? "Completed" : "Stopped") +
@@ -159,6 +188,7 @@ el("cancel").onclick = () => {
   active = null;
 };
 el("order").onchange = render;
+el("reference").onchange = render;
 for (const [button, input] of [
   ["open", "images"],
   ["folder", "directory"],
@@ -181,6 +211,13 @@ el("export").onclick = () => {
       score: best[i].score,
     })),
   };
+  const reference = referenceIndex();
+  if (reference >= 0) {
+    report.reference = { index: reference, name: rows[reference].name };
+    report.matches = compareTo(rows, reference).map(match => ({
+      ...match, name: rows[match.index].name,
+    }));
+  }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),

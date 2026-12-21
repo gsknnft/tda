@@ -36,12 +36,18 @@ ringing; raise the noise floor to see only the larger changes.
 ## Collection explorer
 
 Run `pnpm studio` from the repository root and open
-[Collection](http://127.0.0.1:4188/collection). Choose up to 512 comparable
+[Collection](http://127.0.0.1:4188/collection). Choose up to 1,024 comparable
 images. Transparency measures inverse alpha with 8-connectivity. Brightness
 measures luminance over white with 4-connectivity. Each image is fitted to
 240 px on the long edge without upscaling. A single worker processes the
 images in sequence. The page retains thumbnails and two 12 × 12 vectors
 per scored image. Comparisons use Dice overlap on the concatenated vectors.
+
+Choose a reference image to rank all other scored images against it.
+The overall score uses both channels together. Region and hole scores
+show each channel independently. A channel reads **no features** when
+both images have zero mass there. The JSON export adds the reference
+and its ranked matches alongside the usual nearest neighbors.
 
 Choose **Most unusual first** to see images whose nearest neighbor has
 low overlap. The comparison uses finite feature lifetimes, so images with
