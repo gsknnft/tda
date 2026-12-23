@@ -50,9 +50,16 @@ export function alphaPersistence2d(input: readonly ArrayLike<number>[]): { pairs
   }
   const ordered = [...edges.values()];
   for (const edge of ordered) {
-    const [a, b] = edge.vertices.map(i => points[i]);
-    // A negative dot product puts a point inside the open diameter disk.
-    if (edge.faces.length && points.some(([x, y]) => (x - a[0]) * (x - b[0]) + (y - a[1]) * (y - b[1]) < 0n)) {
+    const [u, v] = edge.vertices;
+    const [a, b] = [points[u], points[v]];
+    // A negative dot product puts a point inside the open diameter disk. In a
+    // Delaunay triangulation some point lies there exactly when the opposite
+    // vertex of an adjacent triangle does, so only those need checking.
+    const opposite = (face: number) => triangles[face].find(i => i !== u && i !== v)!;
+    if (edge.faces.some(face => {
+      const [x, y] = points[opposite(face)];
+      return (x - a[0]) * (x - b[0]) + (y - a[1]) * (y - b[1]) < 0n;
+    })) {
       edge.radius = edge.faces.map(i => faces[i]).reduce((a, b) => compare(a, b) <= 0 ? a : b);
     }
     edge.value = toNumber(edge.radius, exponent * 2);

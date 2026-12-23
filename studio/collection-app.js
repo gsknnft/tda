@@ -1,11 +1,36 @@
 import { wrapWorker } from "@gsknnft/tda";
-import { collectionLimit, compareTo, fingerprint, neighbors } from "./collection.js";
+import { collectionLimit, compareTo, fingerprint } from "./collection.js";
 
 const el = (id) => document.getElementById(id);
 let active,
+  ranking,
   rows = [],
   best = [],
   mode;
+
+// All-pairs ranking is quadratic; run it in a worker so reference mode and the
+// page stay responsive. `best` stays empty until the worker answers.
+function rankAll() {
+  ranking?.terminate();
+  const worker = new Worker(new URL("./collection-worker.js", import.meta.url), { type: "module" });
+  ranking = worker;
+  worker.onmessage = ({ data }) => {
+    if (ranking !== worker) return;
+    best = data;
+    ranking = null;
+    worker.terminate();
+    el("export").disabled = !rows.length;
+    render();
+  };
+  worker.onerror = (e) => {
+    if (ranking !== worker) return;
+    ranking = null;
+    worker.terminate();
+    el("error").textContent = "All-pairs ranking failed: " + (e.message || "worker error");
+    render();
+  };
+  worker.postMessage(rows.map(({ vector }) => ({ vector: vector ?? null })));
+}
 async function read(file, client) {
   if (file.size > 16 * 1024 * 1024) throw Error("Over 16 MiB");
   const bitmap = await createImageBitmap(file);
@@ -65,13 +90,16 @@ function render() {
   const focused = reference >= 0;
   const matches = focused ? compareTo(rows, reference) : [];
   const scores = new Map(matches.map(match => [match.index, match]));
+  const pending = !focused && best.length !== rows.length;
   el("summary").textContent = focused
     ? matches.length + " comparable images. Region and hole scores use separate channels."
-    : "Choose an image above to compare it with every other scored image.";
+    : pending
+      ? (ranking ? "Ranking all pairs… " : "") + "Choose an image above to compare it with every other scored image now."
+      : "Choose an image above to compare it with every other scored image.";
   el("order").options[1].textContent = focused ? "Least similar first" : "Most unusual first";
   const indices = rows.map((_, i) => i);
   const direction = el("order").value === "far" ? 1 : -1;
-  if (!focused) indices.sort(
+  if (!focused && !pending) indices.sort(
     (a, b) =>
       Number(best[a].score === null) - Number(best[b].score === null) ||
       direction * (best[a].score - best[b].score),
@@ -98,7 +126,9 @@ function render() {
     const score = document.createElement("strong");
     div.append(score);
     const match = focused ? scores.get(i) : best[i];
-    if (match.index < 0)
+    if (!match)
+      score.textContent = rows[i].reason || (ranking ? "Ranking…" : "Not ranked");
+    else if (match.index < 0)
       score.textContent = rows[i].reason || "No comparable partner";
     else {
       score.textContent = percent(match.score);
@@ -127,6 +157,8 @@ async function scan(files) {
     new Worker(import.meta.resolve("@gsknnft/tda/worker"), { type: "module" }),
   );
   active = client;
+  ranking?.terminate();
+  ranking = null;
   rows = [];
   best = [];
   el("reference").options.length = 1;
@@ -159,11 +191,11 @@ async function scan(files) {
       if (!active) break;
       el("meter").value = rows.length;
     }
-    best = neighbors(rows);
     rows.forEach((row, index) => {
       if (row.vector) el("reference").add(new Option(row.name, String(index)));
     });
     el("reference").disabled = el("reference").options.length < 3;
+    if (rows.length) rankAll();
     render();
     el("state").textContent =
       (active ? "Completed" : "Stopped") +
@@ -180,7 +212,8 @@ async function scan(files) {
     for (const id of ["open", "mode", "folder", "order"])
       el(id).disabled = false;
     el("cancel").disabled = true;
-    el("export").disabled = !rows.length;
+    // The report includes each image's nearest partner, so wait for all pairs.
+    el("export").disabled = !rows.length || best.length !== rows.length;
   }
 }
 el("cancel").onclick = () => {

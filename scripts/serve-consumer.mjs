@@ -65,6 +65,7 @@ export async function serveConsumer({ scratch, installed, root, version }) {
       "app.js": "text/javascript",
       "collection.js": "text/javascript",
       "collection-app.js": "text/javascript",
+      "collection-worker.js": "text/javascript",
       "lab.js": "text/javascript",
       "lab-app.js": "text/javascript",
       "lab-samples.js": "text/javascript",

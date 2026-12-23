@@ -15,6 +15,11 @@
   with exact predicates and worker support. Reference tests use GUDHI.
 - `fitDiagramFeatures` and `transformDiagramFeatures` share a fixed grid and
   column order through versioned JSON settings.
+- `alphaPersistence2d` decides whether an edge is attached from the opposite
+  vertices of its adjacent Delaunay triangles instead of scanning every
+  point. Output is unchanged; 1,024 points run about a third faster.
+- The Collection Explorer offers reference ranking as soon as scanning ends
+  and runs all-pairs ranking in a worker. Export waits for all pairs.
 
 ## 0.2.0 (2026-12-19)
 
