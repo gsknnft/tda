@@ -1,5 +1,6 @@
 import { naturalClusters } from "./clusters.js";
 import { alphaPersistence2d } from "./alpha.js";
+import { graphPersistence, lowerStarPersistence } from "./complex.js";
 import { mapperGraph } from "./mapper.js";
 import { compareImages } from "./compare.js";
 import { DistanceMatrix, embeddingDistances, type PackedDistanceMatrix } from "./distance.js";
@@ -31,6 +32,8 @@ export const workerFunctions = {
   persistenceImage,
   ripsPersistence,
   alphaPersistence2d,
+  lowerStarPersistence,
+  graphPersistence,
   cubicalPersistence,
   cubicalPersistence3d,
   naturalClusters,

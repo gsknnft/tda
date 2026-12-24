@@ -4,6 +4,7 @@ export {
 } from "./distance.js";
 export { ripsPersistence, type PersistencePair, type RipsOptions, type RipsResult } from "./rips.js";
 export { alphaPersistence2d } from "./alpha.js";
+export { graphPersistence, lowerStarPersistence, type ComplexOptions, type ComplexPair, type ComplexResult, type GraphOptions, type LowerStarOptions } from "./complex.js";
 export {
   bars, bettiAt, bettiCurve, landscape, lifetime, linspace, mostPersistent, persistentEntropy, significant,
   totalPersistence, type Bar,

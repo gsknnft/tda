@@ -31,7 +31,7 @@ cases against GUDHI 3.13.0 (uniform, integer lattices with duplicates and
 cocircular points, noisy circles, collinear sets, coordinates offset by
 1e6, tight clusters), worst relative endpoint difference 2.2e-16; 600
 further cases, including 1e-150 coordinates and 1e8 offsets, bit-identical
-to the previous all-BigInt implementation; and a 5,000-point test whose H0
+to the previous all-BigInt implementation; and a 3,000-point test whose H0
 deaths must equal the squared minimum-spanning-tree half-lengths from Rips.
 On a Core Ultra 7 155U laptop (Node 24), uniform points: 256 in 4 ms,
 1,024 in 16 ms (previously 714 ms), 4,096 in 69 ms, 16,384 in 379 ms.

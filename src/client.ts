@@ -1,5 +1,6 @@
 import type { NaturalClusters } from "./clusters.js";
 import type { alphaPersistence2d } from "./alpha.js";
+import type { graphPersistence, lowerStarPersistence } from "./complex.js";
 import type { MapperGraph, MapperOptions } from "./mapper.js";
 import type { ImageComparison, ImageComparisonOptions } from "./compare.js";
 import { DistanceMatrix } from "./distance.js";
@@ -35,6 +36,8 @@ export interface TdaWorker {
   mapperGraph(input: Points | DistanceMatrix, lens: ArrayLike<number>, options: MapperOptions): Promise<MapperGraph>;
   ripsPersistence(input: Points | DistanceMatrix, options?: RipsOptions): Promise<RipsResult>;
   alphaPersistence2d(input: Parameters<typeof alphaPersistence2d>[0]): Promise<ReturnType<typeof alphaPersistence2d>>;
+  lowerStarPersistence(...args: Parameters<typeof lowerStarPersistence>): Promise<ReturnType<typeof lowerStarPersistence>>;
+  graphPersistence(...args: Parameters<typeof graphPersistence>): Promise<ReturnType<typeof graphPersistence>>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
   cubicalPersistence3d(input: Volume, options?: Cubical3dOptions): Promise<Cubical3dResult>;
   naturalClusters(input: Points | DistanceMatrix, factor?: number): Promise<NaturalClusters>;
@@ -117,6 +120,8 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
   return {
     ripsPersistence: (input, options) => callWithInput("ripsPersistence", input, [options]) as Promise<RipsResult>,
     alphaPersistence2d: input => call("alphaPersistence2d", [input]) as Promise<ReturnType<typeof alphaPersistence2d>>,
+    lowerStarPersistence: (...args) => call("lowerStarPersistence", args) as Promise<ReturnType<typeof lowerStarPersistence>>,
+    graphPersistence: (...args) => call("graphPersistence", args) as Promise<ReturnType<typeof graphPersistence>>,
     async cubicalPersistence(input, options) {
       const { bars, width, height } = (await call("cubicalPersistence", [input, options])) as {
         bars: CubicalBars;

@@ -204,6 +204,42 @@ study peaks instead of basins.
 - For large images, use the parallel typed arrays in `result.bars`. Reading
   `result.pairs` materializes one object per bar.
 
+## Graphs and meshes
+
+`graphPersistence(nodes, edges, options?)` takes a weighted network: nodes enter
+at their value (default 0) and each edge at its weight, so H0 shows how
+components merge and H1 when cycles close. With `triangles: "flag"` every
+triangle of the graph fills in when its last edge appears (Vietoris–Rips on
+the graph's own edges), so cycles can die. `lowerStarPersistence(values,
+triangles, options?)` takes a function on the vertices of a triangle mesh
+(terrain, a simulated surface, a sensor layout); every edge and triangle
+enters at its highest vertex, and a closed surface reports its void.
+
+With `representatives: true` every loop carries a `cycle`: the edges of a
+cycle that represents it, so you can draw the loop, not only its interval.
+Every bar also names the simplices that create and destroy it.
+
+```js
+import { graphPersistence, lowerStarPersistence } from "@gsknnft/tda";
+
+const edges = [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 0, 2], [0, 2, 3]];
+const { pairs } = graphPersistence(4, edges, { triangles: "flag", representatives: true });
+const loop = pairs.find(p => p.dim === 1);
+console.log(loop.birth, loop.death, loop.cycle.length); // 2 3 4
+
+// A crater on a 5 x 5 mesh: the rim closes at 4 and the center fills at 7.
+const height = [9, 9, 9, 9, 9, 9, 2, 2, 2, 9, 9, 2, 7, 4, 9, 9, 2, 2, 2, 9, 9, 9, 9, 9, 9];
+const triangles = [];
+for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j; triangles.push([a, a + 1, a + 6], [a, a + 6, a + 5]); }
+const crater = lowerStarPersistence(height, triangles).pairs.find(p => p.dim === 1);
+console.log(crater.birth, crater.death); // 4 7
+```
+
+Both match GUDHI's simplex tree bar for bar (meshes with ties, closed tori,
+graphs with node values, with and without flag triangles). A 256 x 256 mesh
+(131,000 triangles) takes about half a second; a graph with 200,000 edges
+about the same. Both run on the worker.
+
 ## Volumes
 
 A hollow 3 × 3 × 3 shell encloses one cavity.
