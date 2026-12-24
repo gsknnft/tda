@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-24)
 
 - `graphPersistence(nodes, edges, options?)` and `lowerStarPersistence(values, triangles, options?)`: H0, H1 and H2 over Z/2 for weighted networks (optionally with flag triangles, so cycles die) and for functions on triangle meshes (terrain, simulated surfaces; closed surfaces report their void). Every bar names the simplices that create and destroy it, and `representatives: true` attaches a cycle to every loop. Matches GUDHI 3.13.0 bar for bar on 120 random meshes and graphs, with all 1,481 representative cycles checked; 15 stored as a fixture. Also on the worker.
 - `alphaPersistence2d` is about 45x faster at 1,024 points (714 to 16 ms)

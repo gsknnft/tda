@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@gsknnft/tda.svg?style=flat-square)](https://www.npmjs.com/package/@gsknnft/tda)
 [![Node Version](https://img.shields.io/node/v/@gsknnft/tda.svg?style=flat-square)](https://nodejs.org)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/gsknnft/tda/blob/main/LICENSE)
-[![Socket Badge](https://badge.socket.dev/npm/package/@gsknnft/tda/0.2.0)](https://socket.dev/npm/package/@gsknnft/tda)
+[![Socket Badge](https://badge.socket.dev/npm/package/@gsknnft/tda/0.3.0)](https://socket.dev/npm/package/@gsknnft/tda)
 
 Find clusters in point clouds, holes in images, cavities in volumes, and
 recurring patterns in time series. `@gsknnft/tda` computes persistent homology
