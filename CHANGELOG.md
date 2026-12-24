@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `alphaPersistence2d` is about 45x faster at 1,024 points (714 to 16 ms)
+  and no longer limited to 1,024 points: 16,384 take 0.4 s. Points are
+  inserted along a Hilbert curve, located by a walk, and only their cavity
+  is rebuilt; orientation and in-circle tests use Shewchuk's error bounds
+  in binary64 with the exact BigInt test as fallback. Diagrams are
+  bit-identical to the previous version (600 cases) and match GUDHI.
 - `compareImages` honors `minPersistence` as an alias for `noiseFloor` and
   rejects conflicting thresholds. Its options no longer advertise
   `keepZeroPersistence`.

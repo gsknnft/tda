@@ -24,9 +24,18 @@ The alpha suite checks 24 complete diagrams against stored GUDHI 3.13.0
 results from the exact planar Delaunay alpha filtration over Z/2. Cases
 include cocircular, collinear, nearly collinear, duplicated, and tied
 coordinates. An expanded local comparison matched 200 diagrams with
-8,314 bars, using relative endpoint tolerance `2e-14`. One seeded run
-with 1,024 uniform points took 1.2 seconds on the Windows benchmark
-machine using Node 24.22.1.
+8,314 bars, using relative endpoint tolerance `2e-14`.
+
+The filtered triangulation (2026-12-24) was checked three ways: 120 random
+cases against GUDHI 3.13.0 (uniform, integer lattices with duplicates and
+cocircular points, noisy circles, collinear sets, coordinates offset by
+1e6, tight clusters), worst relative endpoint difference 2.2e-16; 600
+further cases, including 1e-150 coordinates and 1e8 offsets, bit-identical
+to the previous all-BigInt implementation; and a 5,000-point test whose H0
+deaths must equal the squared minimum-spanning-tree half-lengths from Rips.
+On a Core Ultra 7 155U laptop (Node 24), uniform points: 256 in 4 ms,
+1,024 in 16 ms (previously 714 ms), 4,096 in 69 ms, 16,384 in 379 ms.
+Rips H1 on the same 1,024 points takes 156 ms.
 
 The Studio volume tests verify all three slice orientations on a
 non-cubic grid and check the hollow shell and solid torus at their
