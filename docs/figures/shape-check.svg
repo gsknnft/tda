@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 608 398" width="608" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="24" y="28" font-size="17" font-weight="600" fill="#111">compareImages: did the copy keep the shapes?</text>
+<text x="24" y="54" font-size="13" fill="#333">Original: one shape (a 1-pixel bridge)</text>
+<text x="328" y="54" font-size="13" fill="#333">Copy after 4 × 4 block averaging</text>
+<image x="24" y="64" width="256" height="256" style="image-rendering:pixelated" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAAAAABWESUoAAAAOUlEQVR4nGP4TwAwjCqgswIRERERZGEEnwHOR1aBxGdA8BEqkPmkKUAHxJtA0JGEvUk4oEYV0F4BAJ8olV4MqGWoAAAAAElFTkSuQmCC"/><image x="328" y="64" width="256" height="256" style="image-rendering:pixelated" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAAAAABWESUoAAAAJklEQVR4nGP4TwAwjCqgqwIHKIAJIvPpreAIFAyEAjoE9agCwgoA68uVTvWNeOoAAAAASUVORK5CYII="/>
+<rect x="24" y="64" width="256" height="256" fill="none" stroke="#bbb"/>
+<rect x="328" y="64" width="256" height="256" fill="none" stroke="#bbb"/>
+<circle cx="484" cy="196" r="15" fill="none" stroke="#e0115f" stroke-width="3"/>
+<text x="24" y="360" font-size="14" fill="#111"><tspan font-weight="600" fill="#e0115f">1 gained component</tspan>, kept apart until it merges at pixel (19, 16):</text>
+<text x="24" y="382" font-size="14" fill="#111">the faded bridge, so one disk now stands alone. Distance 79.4; topologyChanged: true.</text>
+</svg>

@@ -19,11 +19,22 @@ Run the [thin-bridge example](#compare-two-images) with the npm package.
 In the [interactive Shape Check demo](https://github.com/gsknnft/tda/blob/main/demo/README.md#shape-check),
 compare the bridge and the noisy ring side by side with their edited copies.
 
+![compareImages finds the gained component and the bridge pixel where it used to merge](https://raw.githubusercontent.com/gsknnft/tda/main/docs/figures/shape-check.svg?sanitize=true)
+
+For graphs and meshes, every loop can come with a representative cycle:
+the edges of an actual loop, not only its birth and death values.
+
+![lowerStarPersistence draws the representative cycle of a valley around a hill on a terrain mesh](https://raw.githubusercontent.com/gsknnft/tda/main/docs/figures/mesh-cycle.svg?sanitize=true)
+
+Both figures are drawn from the library's own output by
+[scripts/figures.mjs](https://github.com/gsknnft/tda/blob/main/scripts/figures.mjs).
+
 ## When to use it
 
-- **You need to know where a feature is.** Image bars carry the pixel where
-  they are born and die, Mapper nodes list their original rows, clusters come
-  back as labels per point. Results lead back to the data.
+- **You need to know where a feature is.** Image and volume bars carry the
+  pixel or voxel where they are born and die (the events), graph and mesh
+  loops can carry a representative cycle (the loop itself), Mapper nodes
+  list their original rows, and clusters come back as labels per point.
 - **You cannot ship WebAssembly easily.** Plain ESM: no `.wasm` asset to
   bundle, no `wasm-unsafe-eval` in a strict Content Security Policy, no async
   initialization. Works the same in Node, browsers and Electron.
@@ -173,8 +184,8 @@ merged and zero-length bars are omitted. The same function is available
 through `wrapWorker`. The triangulation inserts points along a Hilbert
 curve, walks to each one and rebuilds only its cavity; geometric tests run
 in floating point and fall back to exact arithmetic when a result is too
-close to call. 1,024 random points take about 16 ms and 16,384 about
-0.4 s. Rescale coordinates if squared radii overflow or round to zero.
+close to call. 1,024 random points take tens of milliseconds and 16,384
+about 0.4 s (see [Limits and performance](#limits-and-performance)). Rescale coordinates if squared radii overflow or round to zero.
 
 ## Images and heightmaps
 
@@ -506,9 +517,26 @@ try {
 }
 ```
 
-In a browser, pass a module worker to `wrapWorker`. This example assumes an
-import map that resolves both package entry points to browser-accessible
-ES modules. With a bundler, use its worker URL mechanism.
+With a bundler, add a one-line worker file to your app and start it with
+`new URL(..., import.meta.url)`, which Vite and webpack both understand:
+
+```text
+// src/tda.worker.js
+import "@gsknnft/tda/worker";
+
+// src/main.js
+import { wrapWorker } from "@gsknnft/tda";
+const tda = wrapWorker(new Worker(new URL("./tda.worker.js", import.meta.url), { type: "module" }));
+```
+
+`new URL("@gsknnft/tda/worker", import.meta.url)` also works in both. Each
+pattern is checked by building a real app with Vite 7 and webpack 5 and
+running the worker in headless Chrome
+([scripts/test-bundlers.mjs](https://github.com/gsknnft/tda/blob/main/scripts/test-bundlers.mjs)).
+
+Without a bundler, pass a module worker to `wrapWorker`. This example
+assumes an import map that resolves both package entry points to
+browser-accessible ES modules.
 
 ```html
 <script type="module">
@@ -564,6 +592,26 @@ the calls each worker holds. In a browser, size the pool from
 `navigator.hardwareConcurrency`.
 
 ## Limits and performance
+
+Median of five runs after a warm-up, each workload in its own process, on a
+15 W laptop (Core Ultra 7 155U, Node 24, Windows). Peak memory is the whole
+process, including about 45 MB for Node itself. Reproduce with
+[scripts/readme-bench.mjs](https://github.com/gsknnft/tda/blob/main/scripts/readme-bench.mjs);
+[VALIDATION.md](https://github.com/gsknnft/tda/blob/main/VALIDATION.md) has
+the comparisons with other libraries and the correctness checks.
+
+| Workload | Median | Peak memory |
+| --- | ---: | ---: |
+| Rips H1, 1,000 points in 2-D | 208 ms | 121 MB |
+| Rips H2, 400 points in a cube (edge collapse) | 191 ms | 77 MB |
+| Planar alpha, 1,024 points | 36 ms | 90 MB |
+| Planar alpha, 16,384 points | 351 ms | 365 MB |
+| Image, 512 × 512 noise | 86 ms | 115 MB |
+| Volume, 64³ noise | 1,157 ms | 321 MB |
+| Mesh, 256 × 256 vertices, lower star | 298 ms | 309 MB |
+| Graph, 10,000 nodes, 200,000 edges, flag triangles | 532 ms | 418 MB |
+| Persistence image, 12,000 bars, 8-bit | 52 ms | 51 MB |
+| Wasserstein, two 660-bar diagrams | 61 ms | 61 MB |
 
 For a memory-sensitive cloud, opt in to `compactCofaceKeys: true` to
 reduce coface heap storage where ranks fit in 32 bits. This can slow the

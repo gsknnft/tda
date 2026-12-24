@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/gsknnft/tda#readme",
   "bugs": "https://github.com/gsknnft/tda/issues",
-  "description": "Topological data analysis for JavaScript and TypeScript: persistent homology for point clouds, images and 3-D volumes, diagram distances and features, Mapper graphs, and workers. Zero runtime dependencies.",
+  "description": "Topological data analysis for JavaScript and TypeScript: persistent homology for point clouds (Rips, planar alpha), images, 3-D volumes, graphs and triangle meshes, with representative cycles, image comparison, diagram distances and features, Mapper graphs, and workers. Zero runtime dependencies.",
   "license": "MIT",
   "engines": {
     "node": ">=22.12.0"
@@ -49,7 +49,10 @@
     "test": "vitest run",
     "bench": "node scripts/bench.mjs",
     "test:package": "node scripts/test-package.mjs",
-    "prepublishOnly": "pnpm run typecheck && pnpm run build && pnpm run test && pnpm run test:package"
+    "prepublishOnly": "pnpm run typecheck && pnpm run build && pnpm run test && pnpm run test:package",
+    "test:bundlers": "pnpm run build && node scripts/test-bundlers.mjs",
+    "figures": "pnpm run build && node scripts/figures.mjs",
+    "bench:readme": "pnpm run build && node scripts/readme-bench.mjs"
   },
   "keywords": [
     "tda",
@@ -58,6 +61,13 @@
     "vietoris-rips",
     "ripser",
     "cubical-complex",
+    "image-comparison",
+    "representative-cycles",
+    "lower-star",
+    "mesh-persistence",
+    "graph-persistence",
+    "delaunay",
+    "alpha-complex",
     "persistence-diagram",
     "persistence-image",
     "persistence-landscape",

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- README: figures drawn from the library's own output (Shape Check on the thin bridge; a terrain mesh with its representative cycle), a benchmark table with peak memory, and a bundler worker pattern. Scripts: `figures`, `bench:readme`, and `test:bundlers`, which builds real Vite 7 and webpack 5 apps from the packed tarball and checks in headless Chrome that both documented worker patterns compute a diagram.
+- Package description and keywords cover alpha complexes, graph and mesh persistence, and representative cycles. The roadmap lists what 0.3.0 shipped.
+
 ## 0.3.0 (2026-12-24)
 
 - `graphPersistence(nodes, edges, options?)` and `lowerStarPersistence(values, triangles, options?)`: H0, H1 and H2 over Z/2 for weighted networks (optionally with flag triangles, so cycles die) and for functions on triangle meshes (terrain, simulated surfaces; closed surfaces report their void). Every bar names the simplices that create and destroy it, and `representatives: true` attaches a cycle to every loop. Matches GUDHI 3.13.0 bar for bar on 120 random meshes and graphs, with all 1,481 representative cycles checked; 15 stored as a fixture. Also on the worker.
