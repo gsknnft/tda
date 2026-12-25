@@ -11,6 +11,8 @@ export interface ComplexPair extends PersistencePair {
    * the bar. Every edge is present by the birth value, and the cycle is not filled in before
    * the death value. A finite bar's cycle is the boundary of the chain of triangles that fills
    * it; an essential bar's cycle is its birth edge closed through the spanning forest.
+   * Representatives are not unique: cycles that differ by filled triangles (or earlier
+   * loops) represent the same bar, so compare diagrams over time, not chosen edges.
    */
   cycle?: [number, number][];
 }

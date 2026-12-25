@@ -230,6 +230,15 @@ With `representatives: true` every loop carries a `cycle`: the edges of a
 cycle that represents it, so you can draw the loop, not only its interval.
 Every bar also names the simplices that create and destroy it.
 
+A representative is one valid choice, not the only one: any cycle that
+differs from it by filled-in triangles (or, for essential loops, by other
+loops born earlier) represents the same bar, and a small change in the
+input or in tied values can change which edges are chosen while the
+diagram stays the same. To track a network or surface over time, compare
+what is invariant (loop counts, birth and death values, diagram distances,
+how much of the graph the loops cover) and use the cycles to show where to
+look, not as evidence on their own that something changed.
+
 ```js
 import { graphPersistence, lowerStarPersistence } from "@gsknnft/tda";
 
