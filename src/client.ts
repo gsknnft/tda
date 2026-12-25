@@ -1,6 +1,7 @@
 import type { NaturalClusters } from "./clusters.js";
 import type { alphaPersistence2d } from "./alpha.js";
 import type { graphPersistence, lowerStarPersistence } from "./complex.js";
+import type { graphPersistenceBounds } from "./uncertainty.js";
 import type { MapperGraph, MapperOptions } from "./mapper.js";
 import type { ImageComparison, ImageComparisonOptions } from "./compare.js";
 import { DistanceMatrix } from "./distance.js";
@@ -38,6 +39,7 @@ export interface TdaWorker {
   alphaPersistence2d(input: Parameters<typeof alphaPersistence2d>[0]): Promise<ReturnType<typeof alphaPersistence2d>>;
   lowerStarPersistence(...args: Parameters<typeof lowerStarPersistence>): Promise<ReturnType<typeof lowerStarPersistence>>;
   graphPersistence(...args: Parameters<typeof graphPersistence>): Promise<ReturnType<typeof graphPersistence>>;
+  graphPersistenceBounds(...args: Parameters<typeof graphPersistenceBounds>): Promise<ReturnType<typeof graphPersistenceBounds>>;
   cubicalPersistence(input: Grid | Points, options?: CubicalOptions): Promise<CubicalResult>;
   cubicalPersistence3d(input: Volume, options?: Cubical3dOptions): Promise<Cubical3dResult>;
   naturalClusters(input: Points | DistanceMatrix, factor?: number): Promise<NaturalClusters>;
@@ -122,6 +124,7 @@ export function wrapWorker(worker: WorkerLike, options: { maxPending?: number } 
     alphaPersistence2d: input => call("alphaPersistence2d", [input]) as Promise<ReturnType<typeof alphaPersistence2d>>,
     lowerStarPersistence: (...args) => call("lowerStarPersistence", args) as Promise<ReturnType<typeof lowerStarPersistence>>,
     graphPersistence: (...args) => call("graphPersistence", args) as Promise<ReturnType<typeof graphPersistence>>,
+    graphPersistenceBounds: (...args) => call("graphPersistenceBounds", args) as Promise<ReturnType<typeof graphPersistenceBounds>>,
     async cubicalPersistence(input, options) {
       const { bars, width, height } = (await call("cubicalPersistence", [input, options])) as {
         bars: CubicalBars;
@@ -182,6 +185,7 @@ export interface TdaPool extends TdaWorker {
 
 type Computation = Exclude<keyof TdaWorker, "terminate">;
 const computations: readonly Computation[] = [
+  "graphPersistence", "lowerStarPersistence", "graphPersistenceBounds",
   "compareImages", "mapperGraph", "ripsPersistence", "alphaPersistence2d", "cubicalPersistence", "cubicalPersistence3d", "naturalClusters",
   "embeddingClusters", "periodicity", "detectRegimeChanges", "wasserstein", "bottleneck", "persistenceImage",
 ];

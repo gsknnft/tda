@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `graphPersistenceBounds` for interval weights and optional edges,
+  and `persistenceMask` for checking a supplied bottleneck error bound.
+  Worker pools now expose graph, interval graph and lower-star persistence.
+
 - README: figures drawn from the library's own output (Shape Check on the thin bridge; a terrain mesh with its representative cycle), a benchmark table with peak memory, and a bundler worker pattern. Scripts: `figures`, `bench:readme`, and `test:bundlers`, which builds real Vite 7 and webpack 5 apps from the packed tarball and checks in headless Chrome that both documented worker patterns compute a diagram.
 - Package description and keywords cover alpha complexes, graph and mesh persistence, and representative cycles. The roadmap lists what 0.3.0 shipped.
 

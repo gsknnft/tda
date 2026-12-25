@@ -260,6 +260,39 @@ graphs with node values, with and without flag triangles). A 256 x 256 mesh
 (131,000 triangles) takes about half a second; a graph with 200,000 edges
 about the same. Both run on the worker.
 
+### Uncertain edge weights and incomplete observations
+
+Use `[u, v, lower, upper]` for each candidate link. The optimistic graph
+uses the lower endpoints and the pessimistic graph uses the upper ones.
+An upper endpoint of `Infinity` allows a link to be absent. Omitted links
+are absent in both scenarios. Include every plausible link when drawing
+conclusions about connectivity.
+
+```js
+import { graphPersistenceBounds, bettiAt, persistenceMask } from "@gsknnft/tda";
+
+const bounds = graphPersistenceBounds(3, [[0, 1, 2, 3], [1, 2, 4, Infinity]]);
+console.log(bettiAt(bounds.optimistic.pairs, 0, 4));  // 1 component
+console.log(bettiAt(bounds.pessimistic.pairs, 0, 4)); // 2 components
+console.log(persistenceMask([{ birth: 2, death: 6 }, { birth: 2, death: 7 }], 2));
+// [false, true]
+```
+
+At a fixed cutoff, component counts are bounded by these scenarios.
+Disagreement leaves connectivity unresolved. Loop counts in flag complexes
+can move either way as triangles fill. Compare diagrams by dimension.
+Individual bars and representative cycles can change order or identity.
+
+With fixed nodes and finite edge intervals, `maxWeightSpan` is the largest
+interval width and bounds bottleneck distance from either endpoint diagram
+to any admissible diagram. A null value indicates no finite bound supplied.
+For a measured diagram with a simultaneous error bound ε, `persistenceMask`
+marks bars of lifetime strictly greater than 2ε. These cannot match the
+diagonal within ε. Shorter bars remain uncertain. Essential bars pass every
+finite bound, even when the observed graph is a tree with no loops.
+Jitter alone does not establish simultaneous coverage. See
+[Stability of Persistence Diagrams](https://pub.ista.ac.at/~edels/Papers/2007-01-StabilityPersistenceDiagrams.pdf).
+
 ## Volumes
 
 A hollow 3 × 3 × 3 shell encloses one cavity.
